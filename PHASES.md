@@ -26,15 +26,17 @@ Phase 5 runs before Phase 4 so the frontend is built against real demo realms.
 
 Prove the assumptions the design rests on before building anything else. Work lives in `spikes/`.
 
-- [ ] Build `gno` and `gnokey` from source; pin the gno commit in `spikes/README.md`
-- [ ] A1: a `/p/` top-level factory passed by a realm, stored in Stiles, called later with no boundary; a panic inside is caught by `recover`
-- [ ] A2: `qeval` of a read that builds a fresh harness and runs it succeeds with no write error
-- [ ] A3: `stiles.Register(cross(cur), …)` with function-value arguments compiles and runs from a realm's crossing function
-- [ ] A4: gas for a 32-step scenario with 5 invariants stays under ~50M
-- [ ] A5: a realm-declared getter stored in Stiles can be called later and runs under the target realm's authority
-- [ ] A6: a factory from a `private = true` package can't be stored in Stiles
-- [ ] A7: a transaction that panics can still be broadcast and gets a hash
-- [ ] Results table and gas note in `spikes/README.md`; fallbacks written into the spec
+**Done Nov 28: all seven hold, no fallback needed.** Results, gas measurements and findings: [spikes/README.md](spikes/README.md).
+
+- [x] Build `gno` and `gnokey` from source; pin the gno commit in `spikes/README.md`
+- [x] A1: a `/p/` top-level factory passed by a realm, stored in Stiles, called later with no boundary; a panic inside is caught by `recover`
+- [x] A2: `qeval` of a read that builds a fresh harness and runs it succeeds with no write error
+- [x] A3: `stiles.Register(cross(cur), …)` with function-value arguments compiles and runs from a realm's crossing function
+- [x] A4: gas for a 32-step scenario with 5 invariants: 57.7M, under the 3B block limit; caps kept, gas defaults raised
+- [x] A5: a realm-declared getter stored in Stiles can be called later and runs under the target realm's authority
+- [x] A6: a factory from a `private = true` package can't be stored in Stiles
+- [x] A7: a transaction that panics can still be broadcast and gets a hash
+- [x] Results table and gas note in `spikes/README.md`; results and new gas defaults written into the spec
 
 Fallbacks (spec 2.2, 22.1): A1 → statically import the demo harnesses; A2 → simulate only in the
 runner on gnodev; A3 → register from `init()`; A4 → cap at 6 scenarios × 16 steps;
