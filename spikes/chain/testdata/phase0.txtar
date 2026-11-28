@@ -21,19 +21,22 @@ gnokey query vm/qeval --data 'gno.land/r/stilesspike/stiles.RunCount()'
 stdout '1 int'
 
 # A2: a free qeval of Simulate builds a fresh harness and runs it, with no write error.
-gnokey query vm/qeval --data 'gno.land/r/stilesspike/stiles.Simulate("gno.land/r/stilesspike/target", "add 5; boom; bad 7")'
+gnokey query vm/qeval --data 'gno.land/r/stilesspike/stiles.Simulate(`gno.land/r/stilesspike/target`, `add 5; boom; bad 7`)'
 stdout 'rejected\(PANIC: boom from harness\)'
 stdout 'FAIL\(INV-1'
 gnokey query vm/qeval --data 'gno.land/r/stilesspike/stiles.RunCount()'
 stdout '1 int'
 
 # A2 result must equal the stored Run trace for the same scenario (determinism, T-ST-14).
-gnokey query vm/qeval --data 'gno.land/r/stilesspike/stiles.Simulate("gno.land/r/stilesspike/target", "add 5; boom; add 3; bad 7; add 1") == gno.land/r/stilesspike/stiles.LastRun()'
+gnokey query vm/qeval --data 'gno.land/r/stilesspike/stiles.Simulate(`gno.land/r/stilesspike/target`, `add 5; boom; add 3; bad 7; add 1`) == LastRun()'
 stdout 'true bool'
 
 # A5 read path: the stored getter called through qeval. Ledger also writes the target's own counter.
-gnokey query vm/qeval --data 'gno.land/r/stilesspike/stiles.Audit("gno.land/r/stilesspike/target", 0, 10)'
+gnokey query vm/qeval --data 'gno.land/r/stilesspike/stiles.Audit(`gno.land/r/stilesspike/target`, 0, 10)'
 stdout 'ledger: 10 20 30'
+# The getter's write to its own counter is discarded after the query.
+gnokey query vm/qeval --data 'gno.land/r/stilesspike/target.GetterHits()'
+stdout '0 int'
 
 # A4: gas for a 32-step scenario with 5 O(n^2) invariant checks per step.
 gnokey maketx call -pkgpath gno.land/r/stilesspike/stiles -func Run -args gno.land/r/stilesspike/target -args 'add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1' -gas-fee 10000000ugnot -gas-wanted 100_000_000 -chainid=tendermint_test test1
@@ -50,10 +53,9 @@ stdout OK!
 ! gnokey maketx call -pkgpath gno.land/r/stilesspike/privtarget -func RegisterWithStiles -gas-fee 1000000ugnot -gas-wanted 20_000_000 -chainid=tendermint_test test1
 stderr 'private realm'
 
-# A6: a public package can't import a private /p/ harness.
-gnokey maketx addpkg -pkgdir $WORK/privharness -pkgpath gno.land/p/stilesspike/privharness -gas-fee 2000000ugnot -gas-wanted 30_000_000 -chainid=tendermint_test test1
-stdout OK!
-! gnokey maketx addpkg -pkgdir $WORK/pubtarget -pkgpath gno.land/r/stilesspike/pubtarget -gas-fee 2000000ugnot -gas-wanted 30_000_000 -chainid=tendermint_test test1
+# A6: a private /p/ package can't be deployed at all, so no harness can be private.
+! gnokey maketx addpkg -pkgdir $WORK/privharness -pkgpath gno.land/p/stilesspike/privharness -gas-fee 2000000ugnot -gas-wanted 30_000_000 -chainid=tendermint_test test1
+stderr 'invalid package'
 
 # Why harnesses must be /p/: a realm-declared factory registers, but a panic in it
 # crosses a realm boundary and aborts the whole Run (V5).
@@ -103,20 +105,6 @@ func (x *h) Check() error                   { return nil }
 func (x *h) Total() int64                   { return x.n }
 
 func New() spec.Harness { return &h{} }
--- pubtarget/gnomod.toml --
-module = "gno.land/r/stilesspike/pubtarget"
-gno = "0.9"
--- pubtarget/pubtarget.gno --
-package pubtarget
-
-import (
-	"gno.land/p/stilesspike/privharness"
-	"gno.land/r/stilesspike/stiles"
-)
-
-func Ledger(from, limit int) []int64 { return nil }
-
-func RegisterWithStiles(cur realm) { stiles.Register(cross(cur), privharness.New, Ledger) }
 -- realmfactory/gnomod.toml --
 module = "gno.land/r/stilesspike/realmfactory"
 gno = "0.9"
