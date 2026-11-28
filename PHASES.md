@@ -44,13 +44,18 @@ A5 → drop AuditLive; A6 → binding check flags private packages; A7 → show 
 
 ## Phase 1 — Core protocol (Nov 30 – Dec 3)
 
-- [ ] `p/<ns>/stiles/rules`: RuleSet, ActionRecord, Parse/Encode, Score, Replay, Totals, Diff (T-R-1–6)
-- [ ] `p/<ns>/stiles/spec`: scenario DSL with canonical encoding, actor aliases, Harness/Factory/Invariant, Severity (T-S-1–2)
-- [ ] `r/<ns>/stiles`: Register (self-registration, guards, successor link signed by the old admin, suite inheritance)
-- [ ] Rule versions: ActiveRules, ActiveVersion, ProposeRules with MinDelay (T-ST-3, T-ST-4)
-- [ ] Suite: AddToSuite, SuiteVersion
-- [ ] Hash-linked records and computed status with flags (T-ST-11, T-ST-13)
-- [ ] Registration tests T-ST-1, T-ST-2, T-ST-12
+**Done Nov 28.** Code in `gno/` (namespace placeholder `stilesdev`, swapped for the real
+address namespace at deploy). `scripts/test.sh` runs fmt, lint, the no-banker check and every test.
+
+- [x] `p/<ns>/stiles/rules`: RuleSet, ActionRecord, ActorScore, Parse/Encode, Score, Replay, Totals, Diff (T-R-1–6)
+- [x] `p/<ns>/stiles/spec`: scenario DSL with canonical encoding, keyless actor aliases, Harness/Factory/Invariant, Severity (T-S-1–2)
+- [x] `r/<ns>/stiles`: Register (self-registration, guards), two-step successor link (`ConfirmSuccessor` by the old admin) with suite inheritance
+- [x] Rule versions: ActiveRules, ActiveVersion, PendingRules, ProposeRules with MinDelay, CancelRules (T-ST-3, T-ST-4)
+- [x] Suite: AddToSuite, SuiteVersion, canonical scenario hashes
+- [x] Hash-linked records (RecordsText dump, RecordHash) and computed status with four flags (T-ST-13; T-ST-11 for every transition Phase 1 can drive)
+- [x] Registration tests T-ST-1, T-ST-2, T-ST-12; cross-realm registration filetest with events
+
+Carried into Phase 2: the Run-driven status transitions of T-ST-11 (RunSuite pass, challenge Run violation).
 
 ## Phase 2 — Test harness engine + demo engines (Dec 3–6)
 
