@@ -1,0 +1,147 @@
+# Stiles Phase 0 chain spikes: A1 and A3 on a real node, A2, A4, A5 (read path), A6, A7.
+
+loadpkg gno.land/p/nt/avl/v0
+loadpkg gno.land/p/stilesspike/spec $WORK/spikes/p/spec
+loadpkg gno.land/p/stilesspike/harness $WORK/spikes/p/harness
+loadpkg gno.land/r/stilesspike/stiles $WORK/spikes/r/stiles
+loadpkg gno.land/r/stilesspike/target $WORK/spikes/r/target
+
+gnoland start
+
+# A3: the target realm cross-calls Register with func-value arguments.
+gnokey maketx call -pkgpath gno.land/r/stilesspike/target -func RegisterWithStiles -gas-fee 1000000ugnot -gas-wanted 20_000_000 -chainid=tendermint_test test1
+stdout OK!
+
+# A1 in a real transaction: the stored /p/ factory runs, the harness panic is recovered.
+gnokey maketx call -pkgpath gno.land/r/stilesspike/stiles -func Run -args gno.land/r/stilesspike/target -args 'add 5; boom; add 3; bad 7; add 1' -gas-fee 1000000ugnot -gas-wanted 30_000_000 -chainid=tendermint_test test1
+stdout 'rejected\(PANIC: boom from harness\)'
+stdout 'FAIL\(INV-1'
+stdout 'total=16'
+gnokey query vm/qeval --data 'gno.land/r/stilesspike/stiles.RunCount()'
+stdout '1 int'
+
+# A2: a free qeval of Simulate builds a fresh harness and runs it, with no write error.
+gnokey query vm/qeval --data 'gno.land/r/stilesspike/stiles.Simulate("gno.land/r/stilesspike/target", "add 5; boom; bad 7")'
+stdout 'rejected\(PANIC: boom from harness\)'
+stdout 'FAIL\(INV-1'
+gnokey query vm/qeval --data 'gno.land/r/stilesspike/stiles.RunCount()'
+stdout '1 int'
+
+# A2 result must equal the stored Run trace for the same scenario (determinism, T-ST-14).
+gnokey query vm/qeval --data 'gno.land/r/stilesspike/stiles.Simulate("gno.land/r/stilesspike/target", "add 5; boom; add 3; bad 7; add 1") == gno.land/r/stilesspike/stiles.LastRun()'
+stdout 'true bool'
+
+# A5 read path: the stored getter called through qeval. Ledger also writes the target's own counter.
+gnokey query vm/qeval --data 'gno.land/r/stilesspike/stiles.Audit("gno.land/r/stilesspike/target", 0, 10)'
+stdout 'ledger: 10 20 30'
+
+# A4: gas for a 32-step scenario with 5 O(n^2) invariant checks per step.
+gnokey maketx call -pkgpath gno.land/r/stilesspike/stiles -func Run -args gno.land/r/stilesspike/target -args 'add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1; add 1' -gas-fee 10000000ugnot -gas-wanted 100_000_000 -chainid=tendermint_test test1
+stdout 'total=32'
+stdout 'GAS USED'
+
+# A7: a call that panics (duplicate registration), broadcast without simulation.
+! gnokey maketx call -pkgpath gno.land/r/stilesspike/target -func RegisterWithStiles -simulate skip -gas-fee 1000000ugnot -gas-wanted 20_000_000 -chainid=tendermint_test test1
+stderr 'ERR_DUPLICATE'
+
+# A6: a private realm can't hand Stiles its own factory.
+gnokey maketx addpkg -pkgdir $WORK/privtarget -pkgpath gno.land/r/stilesspike/privtarget -gas-fee 2000000ugnot -gas-wanted 30_000_000 -chainid=tendermint_test test1
+stdout OK!
+! gnokey maketx call -pkgpath gno.land/r/stilesspike/privtarget -func RegisterWithStiles -gas-fee 1000000ugnot -gas-wanted 20_000_000 -chainid=tendermint_test test1
+stderr 'private realm'
+
+# A6: a public package can't import a private /p/ harness.
+gnokey maketx addpkg -pkgdir $WORK/privharness -pkgpath gno.land/p/stilesspike/privharness -gas-fee 2000000ugnot -gas-wanted 30_000_000 -chainid=tendermint_test test1
+stdout OK!
+! gnokey maketx addpkg -pkgdir $WORK/pubtarget -pkgpath gno.land/r/stilesspike/pubtarget -gas-fee 2000000ugnot -gas-wanted 30_000_000 -chainid=tendermint_test test1
+
+# Why harnesses must be /p/: a realm-declared factory registers, but a panic in it
+# crosses a realm boundary and aborts the whole Run (V5).
+gnokey maketx addpkg -pkgdir $WORK/realmfactory -pkgpath gno.land/r/stilesspike/realmfactory -gas-fee 2000000ugnot -gas-wanted 30_000_000 -chainid=tendermint_test test1
+stdout OK!
+gnokey maketx call -pkgpath gno.land/r/stilesspike/realmfactory -func RegisterWithStiles -gas-fee 1000000ugnot -gas-wanted 20_000_000 -chainid=tendermint_test test1
+stdout OK!
+! gnokey maketx call -pkgpath gno.land/r/stilesspike/stiles -func Run -args gno.land/r/stilesspike/realmfactory -args 'add 1; boom' -gas-fee 1000000ugnot -gas-wanted 30_000_000 -chainid=tendermint_test test1
+stderr 'boom from realm harness'
+
+-- privtarget/gnomod.toml --
+module = "gno.land/r/stilesspike/privtarget"
+gno = "0.9"
+private = true
+-- privtarget/privtarget.gno --
+package privtarget
+
+import (
+	"gno.land/p/stilesspike/spec"
+	"gno.land/r/stilesspike/stiles"
+)
+
+type h struct{ n int64 }
+
+func (x *h) Apply(op string, n int64) error { x.n += n; return nil }
+func (x *h) Check() error                   { return nil }
+func (x *h) Total() int64                   { return x.n }
+
+func NewH() spec.Harness { return &h{} }
+
+func Ledger(from, limit int) []int64 { return nil }
+
+func RegisterWithStiles(cur realm) { stiles.Register(cross(cur), NewH, Ledger) }
+-- privharness/gnomod.toml --
+module = "gno.land/p/stilesspike/privharness"
+gno = "0.9"
+private = true
+-- privharness/privharness.gno --
+package privharness
+
+import "gno.land/p/stilesspike/spec"
+
+type h struct{ n int64 }
+
+func (x *h) Apply(op string, n int64) error { x.n += n; return nil }
+func (x *h) Check() error                   { return nil }
+func (x *h) Total() int64                   { return x.n }
+
+func New() spec.Harness { return &h{} }
+-- pubtarget/gnomod.toml --
+module = "gno.land/r/stilesspike/pubtarget"
+gno = "0.9"
+-- pubtarget/pubtarget.gno --
+package pubtarget
+
+import (
+	"gno.land/p/stilesspike/privharness"
+	"gno.land/r/stilesspike/stiles"
+)
+
+func Ledger(from, limit int) []int64 { return nil }
+
+func RegisterWithStiles(cur realm) { stiles.Register(cross(cur), privharness.New, Ledger) }
+-- realmfactory/gnomod.toml --
+module = "gno.land/r/stilesspike/realmfactory"
+gno = "0.9"
+-- realmfactory/realmfactory.gno --
+package realmfactory
+
+import (
+	"gno.land/p/stilesspike/spec"
+	"gno.land/r/stilesspike/stiles"
+)
+
+type h struct{ n int64 }
+
+func (x *h) Apply(op string, n int64) error {
+	if op == "boom" {
+		panic("boom from realm harness")
+	}
+	x.n += n
+	return nil
+}
+func (x *h) Check() error { return nil }
+func (x *h) Total() int64 { return x.n }
+
+func NewH() spec.Harness { return &h{} }
+
+func Ledger(from, limit int) []int64 { return nil }
+
+func RegisterWithStiles(cur realm) { stiles.Register(cross(cur), NewH, Ledger) }
