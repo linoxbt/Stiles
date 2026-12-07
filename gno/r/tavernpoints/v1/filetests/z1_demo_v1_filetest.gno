@@ -55,6 +55,9 @@ func main(cur realm) {
 	log := tp.Ledger(0, 10)
 	println("ledger entries:", len(log), "last two points:", log[1].Points, log[2].Points)
 	print(balances())
+
+	// T-L-1: the live audit replays production against the published rules, for free.
+	println(stiles.AuditLive(v1, 0, 200))
 }
 
 // Output:
@@ -68,3 +71,5 @@ func main(cur realm) {
 // |---|---|---|---|
 // | g1wpshgun0de047h6lta047h6lta047h6l6azd6q | 50 | 20 | 20 |
 // | g1v968gctrddjhytthv9kxcet5ta047h6llayetm | 100 | 0 | 0 |
+// audited records 1-3 of gno.land/r/stilesdev/tavernpoints/v1: 1 mismatch
+// seq 3 g1v968gctrddjhytthv9kxcet5ta047h6llayetm: want 0, got 50 (duplicate nonce)

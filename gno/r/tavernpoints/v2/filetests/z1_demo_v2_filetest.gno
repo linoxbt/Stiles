@@ -61,6 +61,7 @@ func main(cur realm) {
 	for _, rec := range tp2.Ledger(0, 10) {
 		println("ledger:", rec.Kind, rec.Nonce, "rules v", rec.RuleVersion, "points", rec.Points)
 	}
+	println(stiles.AuditLive(v2, 0, 200))
 }
 
 // Output:
@@ -74,3 +75,4 @@ func main(cur realm) {
 // v2: PASS 6/6 VERIFIED
 // ledger: quest q1 rules v 1 points 50
 // ledger: quest q2 rules v 2 points 40
+// audited records 1-2 of gno.land/r/stilesdev/tavernpoints/v2: no mismatches

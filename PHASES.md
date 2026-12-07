@@ -104,9 +104,11 @@ the web app is not (gnoweb can carry the demo).
 
 ## Phase 6 — Integration (Dec 11–12)
 
-- [ ] `r/<ns>/tavernvault` gating on IsVerified (T-V-1)
-- [ ] AuditLive read path (T-L-1)
-- [ ] Template repo for new realms (P1 if time allows)
+**Done Dec 7**, ahead of Phase 4 (critical path first).
+
+- [x] `r/<ns>/tavernvault`: Enroll gated on `stiles.IsVerified`, with Render (T-V-1: refuses v1 VIOLATION_CONFIRMED and v2 UNTESTED, then accepts v2)
+- [x] `stiles.AuditLive(path, from, limit)`: replays the production ledger from record 0 through the registered getter; shown on every realm page (T-L-1: one mismatch on v1 after a live replay, none on v2)
+- [ ] Template repo for new realms (P1, cut unless time allows)
 
 ## Phase 7 — Security and testing (Dec 12–13)
 

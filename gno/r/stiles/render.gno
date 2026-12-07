@@ -172,6 +172,9 @@ func renderRealm(path string) string {
 	b.WriteString("\nTry to break a promise: [run a scenario](" + txlink.Realm(selfPkgPath).Call("Run", "path", path) +
 		"), or preview it for free with `Simulate`.\n")
 
+	b.WriteString("\n## Live audit\n\nThe production ledger, read through the realm's own getter and replayed against the published rules (read-only, free with `AuditLive`):\n\n")
+	b.WriteString("```\n" + AuditLive(path, 0, MaxAuditRecords) + "\n```\n")
+
 	b.WriteString("\n## Findings\n\n")
 	if len(r.findings) == 0 {
 		b.WriteString("None confirmed.\n")
@@ -413,6 +416,9 @@ func shortHashes(s string) string {
 }
 
 func plural(n int, unit string) string {
+	if unit == "mismatch" && n != 1 {
+		return strconv.Itoa(n) + " mismatches"
+	}
 	if n == 1 {
 		return "1 " + unit
 	}

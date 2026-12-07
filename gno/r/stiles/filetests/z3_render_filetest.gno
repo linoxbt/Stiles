@@ -121,6 +121,14 @@ func main(cur realm) {
 //
 // Try to break a promise: [run a scenario](/r/stilesdev/stiles$help&func=Run&path=gno.land%2Fr%2Fdemo%2Ftavernpoints%2Fv1), or preview it for free with `Simulate`.
 //
+// ## Live audit
+//
+// The production ledger, read through the realm's own getter and replayed against the published rules (read-only, free with `AuditLive`):
+//
+// ```
+// audited records 1-0 of gno.land/r/demo/tavernpoints/v1: no mismatches
+// ```
+//
 // ## Findings
 //
 // | Finding | Invariant | Severity | Run | Rules |
@@ -221,6 +229,14 @@ func main(cur realm) {
 // [Run the suite](/r/stilesdev/stiles$help&func=RunSuite&path=gno.land%2Fr%2Fdemo%2Ftavernpoints%2Fv2) (anyone, costs gas)
 //
 // Try to break a promise: [run a scenario](/r/stilesdev/stiles$help&func=Run&path=gno.land%2Fr%2Fdemo%2Ftavernpoints%2Fv2), or preview it for free with `Simulate`.
+//
+// ## Live audit
+//
+// The production ledger, read through the realm's own getter and replayed against the published rules (read-only, free with `AuditLive`):
+//
+// ```
+// audited records 1-0 of gno.land/r/demo/tavernpoints/v2: no mismatches
+// ```
 //
 // ## Findings
 //
