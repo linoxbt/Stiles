@@ -84,8 +84,16 @@ Moved to Phase 5: T-ST-9 (target realm state unchanged by a RunSuite) needs the 
 
 ## Phase 5 — Demo realms (Dec 7–8)
 
-- [ ] `r/<ns>/tavernpoints/v1` and `/v2` thin wrappers with RegisterWithStiles and Ledger
-- [ ] Suite S1–S6; T-ST-7, T-ST-18
+**Done Dec 7.**
+
+- [x] `r/<ns>/tavernpoints/v1` and `/v2`: thin wrappers with RegisterWithStiles, Checkin/Quest/Claim, the Ledger getter and Render; admin = the deployer
+- [x] Suite S1–S6 on the real realms: v1 fails exactly S5 and S6, v2 passes 6/6 (T-ST-7, T-ST-18)
+- [x] T-ST-9: a full RunSuite leaves the production realm's state byte-identical
+- [x] The replay bug reproduces in production (the same quest nonce scores twice on v1)
+- [x] Live rule change on v2: VERIFIED with RULE_CHANGE_PENDING, OUTDATED at activation, VERIFIED after a re-run; earlier actions keep their v1 points
+
+Next: Phase 6 before Phase 4. The vault and live audit are on the critical path (never cut);
+the web app is not (gnoweb can carry the demo).
 
 ## Phase 4 — Frontend (Dec 8–11)
 
