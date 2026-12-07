@@ -1,0 +1,181 @@
+# T-E2E-1 (local): deploy every package with addpkg, seed, then play the demo
+# transactions of spec Section 20 in order, checking every verdict on chain.
+
+adduser judge
+adduser attacker
+
+loadpkg gno.land/p/nt/avl/v0
+loadpkg gno.land/p/moul/txlink/v0
+
+gnoland start
+
+# Deploy, in dependency order.
+gnokey maketx addpkg -pkgdir $WORK/gno/p/stiles/rules -pkgpath gno.land/p/stilesdev/stiles/rules -gas-wanted 400_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+stdout OK!
+
+gnokey maketx addpkg -pkgdir $WORK/gno/p/stiles/spec -pkgpath gno.land/p/stilesdev/stiles/spec -gas-wanted 400_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+stdout OK!
+
+gnokey maketx addpkg -pkgdir $WORK/gno/r/stiles -pkgpath gno.land/r/stilesdev/stiles -gas-wanted 400_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+stdout OK!
+
+gnokey maketx addpkg -pkgdir $WORK/gno/p/tavernpoints/v1 -pkgpath gno.land/p/stilesdev/tavernpoints/v1 -gas-wanted 400_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+stdout OK!
+
+gnokey maketx addpkg -pkgdir $WORK/gno/p/tavernpoints/v1/harness -pkgpath gno.land/p/stilesdev/tavernpoints/v1/harness -gas-wanted 400_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+stdout OK!
+
+gnokey maketx addpkg -pkgdir $WORK/gno/r/tavernpoints/v1 -pkgpath gno.land/r/stilesdev/tavernpoints/v1 -gas-wanted 400_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+stdout OK!
+
+gnokey maketx addpkg -pkgdir $WORK/gno/p/tavernpoints/v2 -pkgpath gno.land/p/stilesdev/tavernpoints/v2 -gas-wanted 400_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+stdout OK!
+
+gnokey maketx addpkg -pkgdir $WORK/gno/p/tavernpoints/v2/harness -pkgpath gno.land/p/stilesdev/tavernpoints/v2/harness -gas-wanted 400_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+stdout OK!
+
+gnokey maketx addpkg -pkgdir $WORK/gno/r/tavernpoints/v2 -pkgpath gno.land/r/stilesdev/tavernpoints/v2 -gas-wanted 400_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+stdout OK!
+
+gnokey maketx addpkg -pkgdir $WORK/gno/r/tavernvault -pkgpath gno.land/r/stilesdev/tavernvault -gas-wanted 400_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+stdout OK!
+
+# Seed (said on screen): v1 registered, suite S1-S6 added.
+gnokey maketx call -pkgpath gno.land/r/stilesdev/tavernpoints/v1 -func RegisterWithStiles -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+stdout OK!
+
+gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func AddToSuite -args 'gno.land/r/stilesdev/tavernpoints/v1' -args 'alice checkin; wait 100; alice checkin; alice quest q1; alice claim 30' -args 'normal' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func AddToSuite -args 'gno.land/r/stilesdev/tavernpoints/v1' -args 'alice checkin; alice checkin' -args 'boundary' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func AddToSuite -args 'gno.land/r/stilesdev/tavernpoints/v1' -args 'bob claim 10' -args 'unauthorised' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func AddToSuite -args 'gno.land/r/stilesdev/tavernpoints/v1' -args 'alice quest q1; alice claim 51; alice claim abc' -args 'boundary+malformed' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func AddToSuite -args 'gno.land/r/stilesdev/tavernpoints/v1' -args 'attacker quest q1; attacker quest q2; attacker claim 100; attacker claim 100' -args 'double-claim' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func AddToSuite -args 'gno.land/r/stilesdev/tavernpoints/v1' -args 'attacker quest q1; attacker quest q1' -args 'replay' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.StatusOf(`gno.land/r/stilesdev/tavernpoints/v1`)'
+stdout 'UNTESTED'
+
+# Tx 1: a normal action works as promised.
+gnokey maketx call -pkgpath gno.land/r/stilesdev/tavernpoints/v1 -func Quest -args 'q1' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test judge
+
+stdout OK!
+
+# Tx 2: the chain runs the double-claim attack inside a transaction.
+gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func Run -args 'gno.land/r/stilesdev/tavernpoints/v1' -args 'attacker quest q1; attacker quest q2; attacker claim 100; attacker claim 100' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test judge
+
+stdout 'run-1'
+stdout 'GAS USED'
+
+# The free preview equals the stored evidence.
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.Simulate(`gno.land/r/stilesdev/tavernpoints/v1`, `attacker quest q1; attacker quest q2; attacker claim 100; attacker claim 100`) == RunTrace(`run-1`)'
+stdout 'true bool'
+
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.StatusOf(`gno.land/r/stilesdev/tavernpoints/v1`)'
+stdout 'VIOLATION_CONFIRMED'
+
+# Tx 3: the suite also confirms the replay bug.
+gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func RunSuite -args 'gno.land/r/stilesdev/tavernpoints/v1' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test judge
+
+stdout 'FAIL 2/6'
+stdout 'GAS USED'
+
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.OpenFindings(`gno.land/r/stilesdev/tavernpoints/v1`, 3)'
+stdout '3 int'
+
+# Tx 4: the vault refuses v1. Broadcast without simulation, so it lands with a hash (A7).
+! gnokey maketx call -pkgpath gno.land/r/stilesdev/tavernvault -func Enroll -args 'gno.land/r/stilesdev/tavernpoints/v1' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test -simulate skip judge
+
+stdout 'TX HASH'
+stderr 'NOT_VERIFIED: VIOLATION_CONFIRMED'
+
+# Tx 5 and 5a: the fix is a new version; v1's admin confirms the link.
+gnokey maketx call -pkgpath gno.land/r/stilesdev/tavernpoints/v2 -func RegisterWithStiles -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+stdout OK!
+
+gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func ConfirmSuccessor -args 'gno.land/r/stilesdev/tavernpoints/v1' -args 'gno.land/r/stilesdev/tavernpoints/v2' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+stdout OK!
+
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.StatusOf(`gno.land/r/stilesdev/tavernpoints/v1`)'
+stdout 'SUPERSEDED'
+
+# Tx 5b: a fair rule change, which must wait 10 blocks in public.
+gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func ProposeRules -args 'gno.land/r/stilesdev/tavernpoints/v2' -args 'checkin=10/cd100; quest=40/unique; cap=1000' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+stdout '2 int'
+
+# Tx 6: same tests on v2; the attacks no longer reproduce.
+gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func RunSuite -args 'gno.land/r/stilesdev/tavernpoints/v2' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test judge
+
+stdout 'PASS 6/6'
+stdout 'GAS USED'
+
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.StatusOf(`gno.land/r/stilesdev/tavernpoints/v2`)'
+stdout 'VERIFIED'
+
+# Blocks pass; activation needs no transaction from Stiles.
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.ActiveVersion(`gno.land/r/stilesdev/tavernpoints/v2`)'
+stdout '2 int'
+
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.StatusOf(`gno.land/r/stilesdev/tavernpoints/v2`)'
+stdout 'OUTDATED'
+
+# Tx 6b: re-run under rules v2.
+gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func RunSuite -args 'gno.land/r/stilesdev/tavernpoints/v2' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test judge
+
+stdout 'PASS 6/6'
+
+# Tx 7: the vault accepts v2.
+gnokey maketx call -pkgpath gno.land/r/stilesdev/tavernvault -func Enroll -args 'gno.land/r/stilesdev/tavernpoints/v2' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test judge
+
+stdout OK!
+
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/tavernvault.IsEnrolled(`gno.land/r/stilesdev/tavernpoints/v2`)'
+stdout 'true bool'
+
+# T-L-1 on chain: the attacker replays a quest on live v1; the free audit sees it.
+gnokey maketx call -pkgpath gno.land/r/stilesdev/tavernpoints/v1 -func Quest -args 'q7' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test attacker
+
+gnokey maketx call -pkgpath gno.land/r/stilesdev/tavernpoints/v1 -func Quest -args 'q7' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test attacker
+
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.AuditLive(`gno.land/r/stilesdev/tavernpoints/v1`, 0, 200)'
+stdout '1 mismatch'
+
+# Every page renders without a wallet.
+gnokey query vm/qrender --data 'gno.land/r/stilesdev/stiles:realm/gno.land/r/stilesdev/tavernpoints/v1'
+stdout 'SUPERSEDED'
+
+gnokey query vm/qrender --data 'gno.land/r/stilesdev/stiles:run/run-1'
+stdout 'INV-4'
+
+gnokey query vm/qrender --data 'gno.land/r/stilesdev/stiles:verify/gno.land/r/stilesdev/tavernpoints/v2'
+stdout 'status: VERIFIED'
+
+gnokey query vm/qrender --data 'gno.land/r/stilesdev/tavernvault:'
+stdout 'gno.land/r/stilesdev/tavernpoints/v2'

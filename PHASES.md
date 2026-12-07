@@ -121,11 +121,16 @@ the web app is not (gnoweb can carry the demo).
 
 ## Phase 8 — Deployment (Dec 13–14)
 
-- [ ] Deploy all packages to Onyx in spec order; DEPLOYMENTS.md with paths and tx hashes
-- [ ] Idempotent seed script (v1 registered, suite S1–S6; no rule proposal seeded)
-- [ ] Measure Onyx block time; set v2's minDelay before deploying v2
-- [ ] Web app to Vercel; T-E2E-1, T-E2E-2 on Onyx
-- [ ] First video take on Dec 14
+**Local part done Dec 7.** Per the instruction to keep everything local, nothing is deployed
+to Onyx and nothing is pushed. Measured costs: [DEPLOYMENTS.md](DEPLOYMENTS.md).
+
+- [x] `scripts/deploy.sh`: namespace rewrite into `build/`, addpkg in dependency order (dry run unless `GO=1`)
+- [x] `scripts/seed.sh`: idempotent v1 registration and S1–S6 (dry run unless `GO=1`)
+- [x] T-E2E-1 locally (`scripts/e2e.sh`): every package deployed with addpkg on an in-memory node, then the Section 20 demo transactions in order, each verdict checked on chain
+- [x] T-E2E-2 locally: the rule change activates after 10 blocks with no Stiles transaction (OUTDATED), then RunSuite restores VERIFIED
+- [ ] Onyx: deploy, seed, measure block time and set v2's minDelay, DEPLOYMENTS.md hashes (waiting for a go-ahead)
+- [ ] Web app to Vercel (after Phase 4)
+- [ ] First video take
 
 ## Phase 9 — Submission (Dec 15–17)
 
