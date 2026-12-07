@@ -75,9 +75,12 @@ Moved to Phase 5: T-ST-9 (target realm state unchanged by a RunSuite) needs the 
 
 ## Phase 3 — Evidence system (Dec 6–7)
 
-- [ ] EvidenceHash per run; record hash chain checkable off-chain (T-ST-13)
-- [ ] Render pages: home, `realm/<path>`, `run/<id>`, `finding/<id>`, `verify/<path>`
-- [ ] `chain.Emit` events (FR-20)
+**Done Dec 7.** `z3_render_filetest.gno` plays the whole demo and holds every page as golden output.
+
+- [x] EvidenceHash per run (sha256 of the trace text and suite version); record hash chain checkable off-chain (T-ST-13)
+- [x] Render pages: home, `realm/<path>`, `run/<id>`, `finding/<id>`, `verify/<path>`, with txlinks for Run and RunSuite and a free `qeval` reproduce command on every run
+- [x] `ScopeSentence(path)`: the scope line every status ships with
+- [x] `chain.Emit` events (FR-20): Registered, RulesProposed, RulesCancelled, SuiteChanged, RunRecorded, FindingConfirmed, SuiteRun, SuccessorLinked
 
 ## Phase 5 — Demo realms (Dec 7–8)
 
