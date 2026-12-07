@@ -13,7 +13,8 @@ st="gno.land/r/$NS/stiles"
 run() {
   local cmd=(gnokey maketx call "$@" -gas-wanted 200000000 -gas-fee 10000000ugnot -broadcast
              -chainid "$CHAINID" -remote "$REMOTE" "$KEY")
-  if [ "${GO:-0}" = 1 ]; then "${cmd[@]}"; else printf '%q ' "${cmd[@]}"; echo; fi
+  if [ -n "${KEYS_HOME:-}" ]; then cmd=("${cmd[@]:0:${#cmd[@]}-1}" -home "$KEYS_HOME" -insecure-password-stdin "$KEY"); fi
+  if [ "${GO:-0}" = 1 ]; then echo "" | "${cmd[@]}"; else printf '%q ' "${cmd[@]}"; echo; fi
 }
 
 # Idempotent: skip what's already there. (Queries the chain only when GO=1.)

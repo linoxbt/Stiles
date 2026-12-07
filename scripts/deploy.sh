@@ -8,6 +8,7 @@
 #   REMOTE   RPC (default: https://rpc.onyx.testnets.gno.land:443)
 #   CHAINID  (default: onyx-1)
 #   GO=1     actually broadcast; otherwise only print the commands (dry run)
+#   KEYS_HOME  optional gnokey home with a passwordless key (local testing)
 #
 # The signing key becomes the admin of both Tavern Points realms.
 set -euo pipefail
@@ -39,6 +40,7 @@ for entry in "${order[@]}"; do
   read -r dir path <<<"$entry"
   cmd=(gnokey maketx addpkg -pkgdir "$build/$dir" -pkgpath "$path" -gas-wanted 400000000
        -gas-fee 10000000ugnot -max-deposit 30000000ugnot -broadcast -chainid "$CHAINID" -remote "$REMOTE" "$KEY")
-  if [ "${GO:-0}" = 1 ]; then "${cmd[@]}"; else printf '%q ' "${cmd[@]}"; echo; fi
+  if [ -n "${KEYS_HOME:-}" ]; then cmd=("${cmd[@]:0:${#cmd[@]}-1}" -home "$KEYS_HOME" -insecure-password-stdin "$KEY"); fi
+  if [ "${GO:-0}" = 1 ]; then echo "" | "${cmd[@]}"; else printf '%q ' "${cmd[@]}"; echo; fi
 done
 [ "${GO:-0}" = 1 ] || echo "# dry run: set GO=1 to broadcast. Record paths and tx hashes in DEPLOYMENTS.md."

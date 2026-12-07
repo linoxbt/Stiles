@@ -97,10 +97,15 @@ the web app is not (gnoweb can carry the demo).
 
 ## Phase 4 — Frontend (Dec 8–11)
 
-- [ ] Day 1: confirm the Adena call shape and gno-js-client API
-- [ ] Next.js P0 routes (spec 12.2), StatusLine, trace table, RuleDiff, ReproduceBox, TxReceipt
-- [ ] Simulate → Confirm flow with Adena; gnoweb fallback links on every page
-- [ ] T-F-1, T-W-1
+**Done Dec 7** (built and checked locally against gnodev; not deployed).
+
+- [x] `apps/web` (Next.js, TypeScript): `/`, `/r/<path>`, `/runs/<id>`, `/verify`; one free query per page via new `RealmsJSON` / `SummaryJSON` / `RunJSON` reads
+- [x] StatusLine with scope sentence and flags, trace table with pinned first failure, rule diff with block countdown, promises, suite results, findings, runs, live audit, timeline
+- [x] Simulate → Confirm flow; Adena signing with wallet states, and the gnokey command shown for every action
+- [x] Hash chain and evidence hashes recomputed in the browser (they match the realm's)
+- [x] Checked in a headless browser against a seeded local chain: every page renders, Simulate shows the S5 violation, no console errors
+- [ ] Re-check the Adena `DoContract` call shape against the live extension (needs a browser with Adena)
+- [ ] Deploy to Vercel (waiting for the go-ahead, with Onyx)
 
 ## Phase 6 — Integration (Dec 11–12)
 

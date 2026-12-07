@@ -299,3 +299,11 @@ func TestRenderEdges(t *testing.T) {
 	row := traceRow("step 3 h=3 attacker claim 100 -> ok | FAIL INV-4 | INV-4: a | b")
 	uassert.Equal(t, "| 3 | 3 | `attacker claim 100` | ok | **INV-4** | INV-4: a \\| b |\n", row)
 }
+
+func TestJSONReads(t *testing.T) {
+	uassert.Equal(t, `"a\"b\\c\nd\u0001"`, jsonString("a\"b\\c\nd\x01"))
+	uassert.Equal(t, `{"k":1,"s":"v"}`, obj("k", "1", "s", jsonString("v")))
+	uassert.Equal(t, `["x","y"]`, strArray([]string{"x", "y"}))
+	uassert.Equal(t, "null", RunJSON("run-999999"))
+	uassert.True(t, strings.Contains(SummaryJSON("gno.land/r/nobody/x"), `"status":"UNREGISTERED"`))
+}

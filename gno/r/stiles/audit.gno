@@ -42,6 +42,9 @@ func AuditLive(path string, from, limit int) string {
 		shown = len(copied)
 	}
 	head := "audited records " + strconv.Itoa(from+1) + "-" + strconv.Itoa(shown) + " of " + path + ": "
+	if shown <= from {
+		head = "audited 0 records of " + path + ": "
+	}
 	if len(lines) == 0 {
 		return head + "no mismatches"
 	}

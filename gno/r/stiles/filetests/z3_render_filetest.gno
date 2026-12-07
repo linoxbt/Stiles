@@ -54,6 +54,10 @@ func main(cur realm) {
 	println(stiles.Render("finding/fnd-3"))
 	println("=====")
 	println(stiles.Render("verify/" + v2))
+	println("=====")
+	println(stiles.RealmsJSON())
+	println(stiles.SummaryJSON(v2))
+	println(stiles.RunJSON("run-2"))
 }
 
 // Output:
@@ -126,7 +130,7 @@ func main(cur realm) {
 // The production ledger, read through the realm's own getter and replayed against the published rules (read-only, free with `AuditLive`):
 //
 // ```
-// audited records 1-0 of gno.land/r/demo/tavernpoints/v1: no mismatches
+// audited 0 records of gno.land/r/demo/tavernpoints/v1: no mismatches
 // ```
 //
 // ## Findings
@@ -235,7 +239,7 @@ func main(cur realm) {
 // The production ledger, read through the realm's own getter and replayed against the published rules (read-only, free with `AuditLive`):
 //
 // ```
-// audited records 1-0 of gno.land/r/demo/tavernpoints/v2: no mismatches
+// audited 0 records of gno.land/r/demo/tavernpoints/v2: no mismatches
 // ```
 //
 // ## Findings
@@ -338,3 +342,8 @@ func main(cur realm) {
 // successor:
 // scope: Suite v1 (3 scenarios: demo) passed under rules v1 against engine gno.land/p/stilesdev/tavernpoints/v2 via harness gno.land/p/stilesdev/tavernpoints/v2/harness at block 123.
 // ```
+//
+// =====
+// [{"path":"gno.land/r/demo/tavernpoints/v1","status":"SUPERSEDED","rules":1,"suite":3,"findings":3},{"path":"gno.land/r/demo/tavernpoints/v2","status":"VERIFIED","rules":1,"suite":3,"findings":0}]
+// {"path":"gno.land/r/demo/tavernpoints/v2","status":"VERIFIED","scope":"Suite v1 (3 scenarios: demo) passed under rules v1 against engine gno.land/p/stilesdev/tavernpoints/v2 via harness gno.land/p/stilesdev/tavernpoints/v2/harness at block 123.","flags":["RULE_CHANGE_PENDING"],"height":123,"engine":"gno.land/p/stilesdev/tavernpoints/v2","harness":"gno.land/p/stilesdev/tavernpoints/v2/harness","admin":"g1v9jx66twta047h6lta047h6lta047h6l8xuxz4","registeredAt":123,"minDelay":20,"prev":"gno.land/r/demo/tavernpoints/v1","next":"","activeVersion":1,"rules":"checkin=10/cd100; quest=50/unique; cap=1000","versions":[{"version":1,"text":"checkin=10/cd100; quest=50/unique; cap=1000","proposedAt":123,"activateAt":123,"state":"active"},{"version":2,"text":"checkin=10/cd100; quest=40/unique; cap=1000","proposedAt":123,"activateAt":143,"state":"pending"}],"pending":{"version":2,"activateAt":143,"diff":["quest.points 50 -> 40"]},"suiteVersion":1,"suite":[{"hash":"8bad5fbe9161ae19bc98a907a2b2ddfcf55b07a22882180ca035b746eba63a2b","class":"demo","text":"attacker quest q1; attacker quest q2; attacker claim 100; attacker claim 100","run":"run-4","verdict":"PASS"},{"hash":"f7a7445970c0ef3a92ed7e05e5d3e7059e7bde5a6bf4144c6c6afaf5c195d3dd","class":"demo","text":"attacker quest q1; attacker quest q1","run":"run-5","verdict":"PASS"},{"hash":"bd0f25cf66d56b48e43e099f3f5f36aa15bddf75540143dcba8858111c187c16","class":"demo","text":"alice checkin; wait 100; alice checkin; alice quest q1; alice claim 30","run":"run-6","verdict":"PASS"}],"lastPass":{"ruleVersion":1,"suiteVersion":1,"height":123},"promises":[{"id":"INV-1","severity":"Critical","desc":"Credits paid out plus budget left always equal 10,000"},{"id":"INV-2","severity":"Critical","desc":"Nobody holds more credits than points they earned"},{"id":"INV-3","severity":"Critical","desc":"The budget never goes negative"},{"id":"INV-4","severity":"High","desc":"Every claim is recorded"},{"id":"RULES-REPRODUCE","severity":"High","desc":"Every score can be recomputed from the published rules"}],"findings":[],"runs":[{"id":"run-6","verdict":"PASS","ruleVersion":1,"suiteVersion":1,"height":123},{"id":"run-5","verdict":"PASS","ruleVersion":1,"suiteVersion":1,"height":123},{"id":"run-4","verdict":"PASS","ruleVersion":1,"suiteVersion":1,"height":123}],"recordCount":7,"records":[{"seq":7,"height":123,"kind":"RULES_PROPOSED","ref":"v2: quest.points 50 -> 40","hash":"0f4754c3499366036a8bc23fcfb1f4044082e5ae4e57ccd3efb9a3ac16c7620a","prevHash":"c2280766634136b0e27619952b0504fcd2ea2c7718a0e736dd11e64c9799e180","ruleVersion":2,"suiteVersion":1},{"seq":6,"height":123,"kind":"SUITE_PASS","ref":"PASS 3/3","hash":"c2280766634136b0e27619952b0504fcd2ea2c7718a0e736dd11e64c9799e180","prevHash":"a86ea1683308679f2254b95f804f904f85b79bbd7b9582ffd5ab47830ad1e7d7","ruleVersion":1,"suiteVersion":1},{"seq":5,"height":123,"kind":"RUN","ref":"run-6 PASS","hash":"a86ea1683308679f2254b95f804f904f85b79bbd7b9582ffd5ab47830ad1e7d7","prevHash":"9a3fed71a98c74f0213e8d1412bcc80ca4eb5c13eb9a45ddc5ec039296548860","ruleVersion":1,"suiteVersion":1},{"seq":4,"height":123,"kind":"RUN","ref":"run-5 PASS","hash":"9a3fed71a98c74f0213e8d1412bcc80ca4eb5c13eb9a45ddc5ec039296548860","prevHash":"45f720e50c91b5ede1bca0043ce60ef50a0d0d67ea1951de7d863eae564276a7","ruleVersion":1,"suiteVersion":1},{"seq":3,"height":123,"kind":"RUN","ref":"run-4 PASS","hash":"45f720e50c91b5ede1bca0043ce60ef50a0d0d67ea1951de7d863eae564276a7","prevHash":"7c030d0c3f54d147912c0430fbd8e6295b928a473f116b53634b916beb930a10","ruleVersion":1,"suiteVersion":1},{"seq":2,"height":123,"kind":"SUCCESSOR","ref":"gno.land/r/demo/tavernpoints/v1 (inherited 3 scenarios)","hash":"7c030d0c3f54d147912c0430fbd8e6295b928a473f116b53634b916beb930a10","prevHash":"61d2cc37345586f28facb5a2ee31467c6ba54bdf40da32bea0fca23de364f1e7","ruleVersion":1,"suiteVersion":1},{"seq":1,"height":123,"kind":"REGISTERED","ref":"gno.land/p/stilesdev/tavernpoints/v2","hash":"61d2cc37345586f28facb5a2ee31467c6ba54bdf40da32bea0fca23de364f1e7","prevHash":"","ruleVersion":1,"suiteVersion":0}],"audit":"audited 0 records of gno.land/r/demo/tavernpoints/v2: no mismatches"}
+// {"id":"run-2","realm":"gno.land/r/demo/tavernpoints/v1","engine":"gno.land/p/stilesdev/tavernpoints/v1","harness":"gno.land/p/stilesdev/tavernpoints/v1/harness","scenario":"attacker quest q1; attacker quest q2; attacker claim 100; attacker claim 100","scenarioHash":"8bad5fbe9161ae19bc98a907a2b2ddfcf55b07a22882180ca035b746eba63a2b","ruleVersion":1,"activeVersion":1,"suiteVersion":3,"verdict":"VIOLATION","firstFailStep":2,"invariant":"INV-4","severity":"Critical","failed":"INV-4,INV-2","runner":"g1v9jx66twta047h6lta047h6lta047h6l8xuxz4","height":123,"evidenceHash":"d26ea136fd56ea596e135140898e8fc42492d8b2f96c3403212b2dd76c35fbcf","trace":"realm gno.land/r/demo/tavernpoints/v1\nengine gno.land/p/stilesdev/tavernpoints/v1\nharness gno.land/p/stilesdev/tavernpoints/v1/harness\nrules v1 checkin=10/cd100; quest=50/unique; cap=1000\nscenario attacker quest q1; attacker quest q2; attacker claim 100; attacker claim 100\nstep 1 h=1 attacker quest q1 -> ok\nstep 2 h=2 attacker quest q2 -> ok\nstep 3 h=3 attacker claim 100 -> ok | FAIL INV-4 | INV-4: g1tzpstykqdqucv98s268vzs5wznazrerpmrv8l4: claimed 0 != credits 100\nstep 4 h=4 attacker claim 100 -> ok | FAIL INV-2,INV-4 | INV-2: g1tzpstykqdqucv98s268vzs5wznazrerpmrv8l4: credits 200 > points 100; INV-4: g1tzpstykqdqucv98s268vzs5wznazrerpmrv8l4: claimed 0 != credits 200\nverdict VIOLATION at step 3; failed INV-4,INV-2; severity Critical"}
