@@ -66,8 +66,8 @@ func computeFlags(r *Realm) []string {
 // countFindings counts r's findings with severity in [min, max].
 func countFindings(r *Realm, min, max spec.Severity) int {
 	n := 0
-	for _, id := range r.Findings {
-		if f, ok := getFinding(id); ok && f.Severity >= min && f.Severity <= max {
+	for _, line := range r.findings {
+		if f := decodeFinding(r.Path, line); f.Severity >= min && f.Severity <= max {
 			n++
 		}
 	}

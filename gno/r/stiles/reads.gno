@@ -66,8 +66,7 @@ func OpenFindings(path string, min spec.Severity) int {
 // Latest returns the newest integrity record. Panics if unregistered.
 func Latest(path string) Record {
 	r := mustRealm(path)
-	rec, _ := getRecord(path, r.RecordCount)
-	return *rec
+	return decodeRecord(path, r.records[len(r.records)-1])
 }
 
 // RecordsText dumps records [from, from+limit) one per line, oldest first:
@@ -82,13 +81,8 @@ func RecordsText(path string, from, limit int) string {
 		limit = 100
 	}
 	lines := []string{}
-	for seq := int64(from); seq <= r.RecordCount && seq < int64(from+limit); seq++ {
-		rec, _ := getRecord(path, seq)
-		lines = append(lines, strings.Join([]string{
-			strconv.FormatInt(rec.Seq, 10), rec.Kind, rec.Ref,
-			strconv.Itoa(rec.RuleVersion), strconv.Itoa(rec.SuiteVersion),
-			strconv.FormatInt(rec.Height, 10), rec.PrevHash, rec.Hash,
-		}, "|"))
+	for i := from - 1; i < len(r.records) && i < from-1+limit; i++ {
+		lines = append(lines, r.records[i])
 	}
 	return strings.Join(lines, "\n")
 }
@@ -98,11 +92,7 @@ func SuiteText(path string) string {
 	r := mustRealm(path)
 	lines := []string{}
 	for _, e := range r.Suite {
-		text := ""
-		if s, ok := getScenario(e.Hash); ok {
-			text = s.Text
-		}
-		lines = append(lines, e.Hash+" "+e.Class+" "+text)
+		lines = append(lines, e.Hash+" "+e.Class+" "+e.Text)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -116,3 +106,68 @@ func PredecessorOf(path string) string { return mustRealm(path).Prev }
 
 // AdminOf returns the realm's admin address.
 func AdminOf(path string) address { return mustRealm(path).Admin }
+
+// RunTrace returns a run's evidence text, identical to what Simulate
+// printed for the same scenario under the same rule version.
+func RunTrace(id string) string {
+	run, ok := getRun(id)
+	if !ok {
+		fail(ErrUnknownRun, id)
+	}
+	return run.Trace
+}
+
+// RunSummary is one line: id realm verdict firstFailStep(1-based, 0 if none)
+// invariant severity ruleVersion suiteVersion height evidenceHash.
+func RunSummary(id string) string {
+	run, ok := getRun(id)
+	if !ok {
+		fail(ErrUnknownRun, id)
+	}
+	inv := run.Invariant
+	if inv == "" {
+		inv = "-"
+	}
+	return strings.Join([]string{run.ID, run.Realm, run.Verdict, strconv.Itoa(run.FirstFailStep + 1), inv,
+		run.Severity.String(), strconv.Itoa(run.RuleVersion), strconv.Itoa(run.SuiteVersion),
+		strconv.FormatInt(run.Height, 10), run.EvidenceHash}, " ")
+}
+
+// RecentRuns lists up to limit run IDs for the realm, newest first.
+func RecentRuns(path string, limit int) []string {
+	r := mustRealm(path)
+	if limit < 1 || limit > 50 {
+		limit = 50
+	}
+	var out []string
+	for i := len(r.runs) - 1; i >= 0 && len(out) < limit; i-- {
+		out = append(out, r.runs[i][:strings.Index(r.runs[i], "|")])
+	}
+	return out
+}
+
+// RunCount returns how many runs the realm has.
+func RunCount(path string) int { return len(mustRealm(path).runs) }
+
+// RecordCount returns how many integrity records the realm has.
+func RecordCount(path string) int { return len(mustRealm(path).records) }
+
+// FindingIDs lists the realm's findings, oldest first.
+func FindingIDs(path string) []string {
+	r := mustRealm(path)
+	out := make([]string, 0, len(r.findings))
+	for _, line := range r.findings {
+		out = append(out, line[:strings.Index(line, "|")])
+	}
+	return out
+}
+
+// FindingText is one line: id realm invariant severity scenarioHash runID ruleVersion confirmedAt.
+func FindingText(id string) string {
+	f, ok := getFinding(id)
+	if !ok {
+		fail(ErrUnknownFinding, id)
+	}
+	return strings.Join([]string{f.ID, f.Realm, f.Invariant, f.Severity.String(), f.Scenario, f.RunID,
+		strconv.Itoa(f.RuleVersion), strconv.FormatInt(f.ConfirmedAt, 10)}, " ")
+}

@@ -249,9 +249,12 @@ func TestStatusTransitions(cur realm, t *testing.T) {
 	uassert.Equal(t, StatusUntested, StatusOf(v2)) // inherited a suite, not yet run
 }
 
-func addFinding(r *Realm, id string, sev spec.Severity, scenario string) {
-	findings.Set(id, &Finding{ID: id, Realm: r.Path, Engine: r.Engine, Invariant: "INV-X", Scenario: scenario, Severity: sev})
-	r.Findings = append(r.Findings, id)
+// addFinding stands in for a Run that confirmed a finding (status tests only).
+func addFinding(r *Realm, invariant string, sev spec.Severity, scenario string) {
+	findLoc = append(findLoc, r.Path+"|"+strconv.Itoa(len(r.findings)))
+	r.findings = append(r.findings, encodeFinding(Finding{
+		ID: "fnd-" + strconv.Itoa(len(findLoc)), Invariant: invariant, Severity: sev, Scenario: scenario,
+	}))
 }
 
 // T-ST-12: successors need the same admin and the old admin's direct confirmation.
@@ -260,13 +263,13 @@ func TestSuccessorLink(cur realm, t *testing.T) {
 	v2 := "gno.land/r/test/succ/v2"
 	v3 := "gno.land/r/test/succ/v3"
 	squat := "gno.land/r/evil/squat"
-	register(cur, v1, "")
+	registerV1(cur, v1)
 	testing.SetRealm(testing.NewUserRealm(admin))
 	AddToSuite(cross(cur), v1, "alice checkin", "normal")
 	testing.SetRealm(testing.NewUserRealm(admin))
 	AddToSuite(cross(cur), v1, s5, "double-claim")
-	challenge := "attacker quest q9; attacker quest q9" // a challenge run's scenario, in no suite
-	addFinding(mustRealm(v1), "fnd-succ", spec.Critical, ScenarioHash(challenge))
+	challenge := "attacker quest q9; attacker quest q9" // a challenge, in no suite
+	Run(cross(cur), v1, challenge)                      // confirms RULES-REPRODUCE on v1
 
 	// A successor must name the same admin.
 	testing.SetRealm(testing.NewCodeRealm(v2))

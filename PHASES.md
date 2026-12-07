@@ -59,12 +59,19 @@ Carried into Phase 2: the Run-driven status transitions of T-ST-11 (RunSuite pas
 
 ## Phase 2 — Test harness engine + demo engines (Dec 3–6)
 
-- [ ] Tavern Points engine v1 (both bugs) and v2 (fixed), with harnesses and INV-1–4
-- [ ] `execute` loop, safeApply/safeCheck, RULES-REPRODUCE, max-severity runs
-- [ ] Run, RunSuite, Simulate; run and finding dedupe keyed by realm
-- [ ] One Finding per distinct failed invariant
-- [ ] Tests T-ST-5–10, T-ST-14, T-ST-15
-- [ ] Milestone: S5 and S6 confirm on v1 in `gno test` by Dec 6
+**Done Dec 7** (a day late). The v1 suite fails exactly twice (S5, S6) with three findings;
+v2 passes 6/6 and turns VERIFIED; a rule change makes it OUTDATED until re-run.
+
+- [x] Tavern Points engine v1 (both bugs) and v2 (fixed), with harnesses and INV-1–4
+- [x] `execute` loop, safeApply/safeCheck, RULES-REPRODUCE, max-severity runs, args copied, errors truncated
+- [x] Run, RunSuite (cached runs reused), Simulate; run and finding dedupe keyed by realm
+- [x] One Finding per distinct failed invariant
+- [x] Tests T-ST-5–8, T-ST-10, T-ST-14, T-ST-15, broken-harness guards, Run-driven T-ST-11
+- [x] Milestone: S5 and S6 confirm on v1 in `gno test` (also as a filetest of the full v1 demo)
+- [x] Storage redesign: one avl tree plus compact string lines per realm; the v1 demo costs
+      23 KB of storage (was 150 KB) and 73M gas
+
+Moved to Phase 5: T-ST-9 (target realm state unchanged by a RunSuite) needs the production realms.
 
 ## Phase 3 — Evidence system (Dec 6–7)
 

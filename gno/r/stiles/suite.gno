@@ -2,7 +2,6 @@ package stiles
 
 import (
 	"chain"
-	"chain/runtime"
 	"crypto/sha256"
 	"encoding/hex"
 	"strconv"
@@ -29,8 +28,7 @@ func AddToSuite(cur realm, path, text, class string) int {
 	if inSuite(r, hash) {
 		fail(ErrInSuite, hash)
 	}
-	storeScenario(hash, canon, class, cur.Previous().Address())
-	r.Suite = append(r.Suite, SuiteEntry{Hash: hash, Class: class})
+	r.Suite = append(r.Suite, SuiteEntry{Hash: hash, Class: class, Text: canon})
 	r.SuiteVersion++
 	appendRecord(r, KindSuiteAdd, hash, activeVersion(r))
 	chain.Emit("SuiteChanged", "path", path, "scenario", hash, "suiteVersion", strconv.Itoa(r.SuiteVersion))
@@ -41,23 +39,6 @@ func AddToSuite(cur realm, path, text, class string) int {
 func ScenarioHash(canonical string) string {
 	sum := sha256.Sum256([]byte(canonical))
 	return hex.EncodeToString(sum[:])
-}
-
-func storeScenario(hash, canon, class string, author address) *ScenarioRec {
-	if s, ok := getScenario(hash); ok {
-		return s
-	}
-	s := &ScenarioRec{Hash: hash, Text: canon, Class: class, Author: author, AddedAt: runtime.ChainHeight()}
-	scenarios.Set(hash, s)
-	return s
-}
-
-func getScenario(hash string) (*ScenarioRec, bool) {
-	v := scenarios.Get(hash)
-	if v == nil {
-		return nil, false
-	}
-	return v.(*ScenarioRec), true
 }
 
 func inSuite(r *Realm, hash string) bool {

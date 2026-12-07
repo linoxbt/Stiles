@@ -6,23 +6,24 @@ import (
 	"encoding/hex"
 	"strconv"
 	"strings"
+
+	"gno.land/p/stilesdev/stiles/spec"
 )
 
 // appendRecord adds one entry to r's hash-linked history.
-func appendRecord(r *Realm, kind, ref string, ruleVersion int) *Record {
-	rec := &Record{
-		Seq:          r.RecordCount + 1,
+func appendRecord(r *Realm, kind, ref string, ruleVersion int) Record {
+	rec := Record{
+		Seq:          int64(len(r.records) + 1),
 		Realm:        r.Path,
 		Kind:         kind,
-		Ref:          strings.ReplaceAll(ref, "|", "/"),
+		Ref:          clean(ref),
 		RuleVersion:  ruleVersion,
 		SuiteVersion: r.SuiteVersion,
 		Height:       runtime.ChainHeight(),
 		PrevHash:     r.LastHash,
 	}
 	rec.Hash = RecordHash(rec.PrevHash, rec.Realm, rec.Kind, rec.Ref, rec.RuleVersion, rec.SuiteVersion, rec.Height, rec.Seq)
-	records.Set(recordKey(r.Path, rec.Seq), rec)
-	r.RecordCount = rec.Seq
+	r.records = append(r.records, encodeRecord(rec))
 	r.LastHash = rec.Hash
 	return rec
 }
@@ -37,18 +38,68 @@ func RecordHash(prevHash, realmPath, kind, ref string, ruleVersion, suiteVersion
 	return hex.EncodeToString(sum[:])
 }
 
-func recordKey(path string, seq int64) string {
-	s := strconv.FormatInt(seq, 10)
-	for len(s) < 12 {
-		s = "0" + s
-	}
-	return path + "|" + s
+// encodeRecord: seq|kind|ref|ruleVersion|suiteVersion|height|prevHash|hash (the RecordsText format).
+func encodeRecord(rec Record) string {
+	return strings.Join([]string{
+		i64(rec.Seq), rec.Kind, rec.Ref, strconv.Itoa(rec.RuleVersion), strconv.Itoa(rec.SuiteVersion),
+		i64(rec.Height), rec.PrevHash, rec.Hash,
+	}, "|")
 }
 
-func getRecord(path string, seq int64) (*Record, bool) {
-	v := records.Get(recordKey(path, seq))
-	if v == nil {
-		return nil, false
+func decodeRecord(path, line string) Record {
+	f := strings.Split(line, "|")
+	return Record{
+		Seq: atoi64(f[0]), Realm: path, Kind: f[1], Ref: f[2], RuleVersion: atoi(f[3]),
+		SuiteVersion: atoi(f[4]), Height: atoi64(f[5]), PrevHash: f[6], Hash: f[7],
 	}
-	return v.(*Record), true
+}
+
+// encodeRun: header fields joined by '|', a newline, then the trace.
+func encodeRun(run *RunRecord) string {
+	return strings.Join([]string{
+		run.ID, run.Scenario, strconv.Itoa(run.RuleVersion), strconv.Itoa(run.SuiteVersion), run.Verdict,
+		strconv.Itoa(run.FirstFailStep), run.Invariant, strconv.Itoa(int(run.Severity)), run.Failed,
+		run.Runner.String(), i64(run.Height), run.EvidenceHash,
+	}, "|") + "\n" + run.Trace
+}
+
+func decodeRun(r *Realm, s string) *RunRecord {
+	nl := strings.Index(s, "\n")
+	f := strings.Split(s[:nl], "|")
+	return &RunRecord{
+		ID: f[0], Realm: r.Path, Engine: r.Engine, Harness: r.Harness, Scenario: f[1],
+		RuleVersion: atoi(f[2]), SuiteVersion: atoi(f[3]), Verdict: f[4], FirstFailStep: atoi(f[5]),
+		Invariant: f[6], Severity: spec.Severity(atoi(f[7])), Failed: f[8], Runner: address(f[9]),
+		Height: atoi64(f[10]), EvidenceHash: f[11], Trace: s[nl+1:],
+	}
+}
+
+// encodeFinding: id|invariant|severity|scenario|runID|ruleVersion|confirmedAt|note
+func encodeFinding(f Finding) string {
+	return strings.Join([]string{f.ID, f.Invariant, strconv.Itoa(int(f.Severity)), f.Scenario, f.RunID,
+		strconv.Itoa(f.RuleVersion), i64(f.ConfirmedAt), clean(f.Note)}, "|")
+}
+
+func decodeFinding(path, line string) Finding {
+	f := strings.Split(line, "|")
+	return Finding{ID: f[0], Realm: path, Invariant: f[1], Severity: spec.Severity(atoi(f[2])), Scenario: f[3],
+		RunID: f[4], RuleVersion: atoi(f[5]), ConfirmedAt: atoi64(f[6]), Note: f[7]}
+}
+
+// clean keeps '|' and newlines out of stored fields, so lines stay parseable.
+func clean(s string) string {
+	s = strings.ReplaceAll(s, "|", "/")
+	return strings.ReplaceAll(s, "\n", " ")
+}
+
+func i64(n int64) string { return strconv.FormatInt(n, 10) }
+
+func atoi(s string) int {
+	n, _ := strconv.Atoi(s)
+	return n
+}
+
+func atoi64(s string) int64 {
+	n, _ := strconv.ParseInt(s, 10, 64)
+	return n
 }

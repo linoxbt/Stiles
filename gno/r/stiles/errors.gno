@@ -23,6 +23,11 @@ const (
 	ErrAlreadySuperseded   = "ERR_ALREADY_SUPERSEDED"
 	ErrNotSuccessor        = "ERR_NOT_SUCCESSOR"
 	ErrSuccessorSuperseded = "ERR_SUCCESSOR_SUPERSEDED"
+	ErrDupRun              = "ERR_DUP_RUN"
+	ErrEmptySuite          = "ERR_EMPTY_SUITE"
+	ErrHarness             = "ERR_HARNESS"
+	ErrUnknownRun          = "ERR_UNKNOWN_RUN"
+	ErrUnknownFinding      = "ERR_UNKNOWN_FINDING"
 )
 
 func fail(code, detail string) {

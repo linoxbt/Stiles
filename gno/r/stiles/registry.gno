@@ -103,13 +103,14 @@ func ConfirmSuccessor(cur realm, prevPath, nextPath string) {
 	}
 
 	added := 0
-	for _, id := range p.Findings {
-		if fnd, ok := getFinding(id); ok && addInherited(n, fnd.Scenario, inheritedClass(p, fnd.Scenario)) {
+	for _, line := range p.findings {
+		f := decodeFinding(p.Path, line)
+		if text, ok := scenarioOfRun(p, f.RunID); ok && addInherited(n, SuiteEntry{Hash: f.Scenario, Class: suiteClass(p, f.Scenario), Text: text}) {
 			added++
 		}
 	}
 	for _, e := range p.Suite {
-		if addInherited(n, e.Hash, e.Class) {
+		if addInherited(n, e) {
 			added++
 		}
 	}
@@ -122,32 +123,36 @@ func ConfirmSuccessor(cur realm, prevPath, nextPath string) {
 	chain.Emit("SuccessorLinked", "prev", prevPath, "next", nextPath, "inherited", strconv.Itoa(added))
 }
 
-func addInherited(r *Realm, hash, class string) bool {
-	if len(r.Suite) >= MaxSuite || inSuite(r, hash) {
+func addInherited(r *Realm, e SuiteEntry) bool {
+	if len(r.Suite) >= MaxSuite || inSuite(r, e.Hash) {
 		return false
 	}
-	r.Suite = append(r.Suite, SuiteEntry{Hash: hash, Class: class})
+	r.Suite = append(r.Suite, e)
 	return true
 }
 
-func inheritedClass(r *Realm, hash string) string {
+// suiteClass is the scenario's class in r's suite, or "finding" for a challenge.
+func suiteClass(r *Realm, hash string) string {
 	for _, e := range r.Suite {
 		if e.Hash == hash {
 			return e.Class
 		}
 	}
-	if s, ok := getScenario(hash); ok && s.Class != "" {
-		return s.Class
-	}
 	return "finding"
 }
 
-func getFinding(id string) (*Finding, bool) {
-	v := findings.Get(id)
-	if v == nil {
-		return nil, false
+// scenarioOfRun reads the canonical scenario text from a run's trace.
+func scenarioOfRun(r *Realm, runID string) (string, bool) {
+	run, ok := findRun(r, runID)
+	if !ok {
+		return "", false
 	}
-	return v.(*Finding), true
+	for _, line := range strings.Split(run.Trace, "\n") {
+		if strings.HasPrefix(line, "scenario ") {
+			return line[len("scenario "):], true
+		}
+	}
+	return "", false
 }
 
 func isPurePath(p string) bool {
