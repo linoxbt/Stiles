@@ -112,9 +112,12 @@ the web app is not (gnoweb can carry the demo).
 
 ## Phase 7 — Security and testing (Dec 12–13)
 
-- [ ] T-ST-16 (gas), T-ST-17 (Stiles state fuzz)
-- [ ] Threat model review against the Gno security guide checklist
-- [ ] Fresh-eyes review; test report
+**Done Dec 7.** Results in [SECURITY.md](SECURITY.md).
+
+- [x] T-ST-16 (gas): the cap-limited worst case (10 scenarios × 32 steps in one RunSuite) costs 742M gas and 54 KB storage, under the 1B default
+- [x] T-ST-17 (state fuzz): 300 random scenarios × 2 engines; Simulate never writes, Run appends exactly its records, the chain verifies, v2 never breaks a promise
+- [x] Review against the Gno security guide checklist, including hypothesis (C): harness code runs under Stiles' authority but can't reach its state or forge its events
+- [x] Fresh-eyes review notes and known limits recorded
 
 ## Phase 8 — Deployment (Dec 13–14)
 
