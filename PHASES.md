@@ -139,8 +139,12 @@ to Onyx and nothing is pushed. Measured costs: [DEPLOYMENTS.md](DEPLOYMENTS.md).
 
 ## Phase 9 — Submission (Dec 15–17)
 
-- [ ] README: what Stiles proves and doesn't, integration contract, reproduce-a-run command, threat model
-- [ ] Final demo video (under 3:10), every verdict with its tx hash
+**Docs done Dec 7.** The rest needs you.
+
+- [x] README: what Stiles proves and doesn't, why Gno, the demo, reproduce-a-run command, layout, tests
+- [x] [docs/INTEGRATION.md](docs/INTEGRATION.md): consumer snippet, the integration contract, harness rules, rules text, scenario language, successors
+- [x] [docs/DEMO.md](docs/DEMO.md): the 3:00 runbook with all ten transactions and their gnokey fallbacks
+- [ ] Deploy to Onyx and Vercel (Phase 8), then record the video (under 3:10, every verdict with its tx hash)
 - [ ] DoraHacks submission by the evening of Dec 17 (Lagos)
 
 ## P1, only if Phase 8 is done early
