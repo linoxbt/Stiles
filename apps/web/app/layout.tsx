@@ -8,6 +8,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { config, gnowebUrl } from "@/lib/config";
 import WalletButton from "@/components/WalletButton";
+import NavLinks from "@/components/NavLinks";
+import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
 
 export const metadata: Metadata = {
@@ -30,14 +32,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <header className="topbar">
           <div className="wrap">
-            <Link href="/" className="brand"><span className="mark" />Stiles</Link>
+            <Link href="/" className="brand" aria-label="Stiles home"><Logo size={28} /></Link>
             <span className="chip">{config.chainId}</span>
-            <nav>
-              <Link href="/#realms">Realms</Link>
-              <Link href="/verify">Verify</Link>
-              <Link href="/docs">Docs</Link>
-              <a href={gnowebUrl(config.stiles)}>gnoweb</a>
-            </nav>
+            <NavLinks gnoweb={gnowebUrl(config.stiles)} />
             <ThemeToggle />
             <WalletButton />
           </div>
@@ -45,7 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <footer className="footer">
           <div className="wrap row" style={{ justifyContent: "space-between" }}>
-            <span>Stiles reads everything from <code>{config.stiles}</code>. The same records are on gnoweb, without this app.</span>
+            <span className="row" style={{ gap: 12 }}><Logo size={20} /><span>Reads everything from <code>{config.stiles}</code>; the same records are on gnoweb.</span></span>
             <span className="mono">{config.chainId}</span>
           </div>
         </footer>

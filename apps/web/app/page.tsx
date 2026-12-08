@@ -2,10 +2,8 @@ import Link from "next/link";
 import { realms, run, summary, ChainError } from "@/lib/gno";
 import { config, gnowebUrl } from "@/lib/config";
 import type { RecordItem, RunView, Summary } from "@/lib/types";
-import { describeRecord, statusTone } from "@/lib/status";
+import { describeRecord } from "@/lib/status";
 import CodePanel from "@/components/CodePanel";
-import RunBars from "@/components/RunBars";
-import RecordRows from "@/components/RecordRows";
 
 export const dynamic = "force-dynamic";
 
@@ -28,19 +26,19 @@ export default async function Home() {
   try {
     const list = await realms();
     summaries = await Promise.all(list.map((r) => summary(r.path)));
-    const violating = summaries.flatMap((s) => (s.runs ?? []).filter((r) => r.verdict === "VIOLATION"));
+    const violatingRuns = summaries.flatMap((s) => (s.runs ?? []).filter((r) => r.verdict === "VIOLATION"));
     const anyRun = summaries.flatMap((s) => s.runs ?? []);
-    const pick = violating[violating.length - 1] ?? anyRun[0];
+    const pick = violatingRuns[violatingRuns.length - 1] ?? anyRun[0];
     if (pick) featured = await run(pick.id);
   } catch (e) {
     error = (e as ChainError).message;
   }
   const featuredRealm = featured ? summaries.find((s) => s.path === featured!.realm) : undefined;
   const events: RecordItem[] = (featuredRealm?.records ?? []).slice(0, 5);
-  const latest = summaries
-    .flatMap((s) => (s.records ?? []).map((r) => ({ r, realm: s.path })))
-    .sort((a, b) => b.r.height - a.r.height || b.r.seq - a.r.seq)
-    .slice(0, 6);
+  const verified = summaries.filter((s) => s.status === "VERIFIED").length;
+  const violating = summaries.filter((s) => (s.findings ?? []).some((f) => f.severity === "High" || f.severity === "Critical")).length;
+  const recordTotal = summaries.reduce((n, s) => n + (s.recordCount ?? 0), 0);
+  const runTotal = summaries.reduce((n, s) => n + (s.runs?.length ?? 0), 0);
   const latestFinding = summaries.flatMap((s) => (s.findings ?? []).map((f) => ({ f, realm: s.path }))).pop();
 
   return (
@@ -62,8 +60,8 @@ export default async function Home() {
               runs the attack inside a transaction, on a throwaway copy of the logic, and records who was right.
             </p>
             <div className="row" style={{ marginTop: 28 }}>
-              <Link href="/verify" className="btn">Check a realm</Link>
-              <Link href="/docs" className="btn ghost">Read the docs</Link>
+              <Link href="/realms" className="btn">See the realms</Link>
+              <Link href="/verify" className="btn ghost">Check a realm</Link>
             </div>
             <p className="mono small muted" style={{ marginTop: 22 }}>Stiles realm&nbsp;&nbsp;{config.stiles}</p>
           </div>
@@ -124,50 +122,32 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="section" id="realms">
+      <section className="section">
         <div className="wrap">
-          <div className="section-head">
-            <div>
-              <div className="eyebrow">Registered realms</div>
-              <h2 className="h2" style={{ marginTop: 8 }}>Who kept their promises.</h2>
-            </div>
-            <div className="legend"><span><i style={{ background: "var(--ok-bar)" }} />Pass</span><span><i style={{ background: "var(--bad-bar)" }} />Violation</span><span><i style={{ background: "var(--line)" }} />No run</span></div>
+          <div className="eyebrow">Explore</div>
+          <h2 className="h2" style={{ margin: "8px 0 18px" }}>Every record has its own page.</h2>
+          <div className="grid3">
+            <Link href="/realms" className="card stat">
+              <span className="eyebrow" style={{ color: "var(--muted)" }}>Realms</span>
+              <span className="num">{summaries.length}</span>
+              <span className="muted small">{verified} verified · {violating} with confirmed violations</span>
+              <span className="link-accent">See who kept their promises →</span>
+            </Link>
+            <Link href="/records" className="card stat">
+              <span className="eyebrow" style={{ color: "var(--muted)" }}>Records</span>
+              <span className="num">{recordTotal}</span>
+              <span className="muted small">{runTotal} runs executed on-chain, hash-linked per realm</span>
+              <span className="link-accent">Read the integrity log →</span>
+            </Link>
+            <Link href="/verify" className="card stat">
+              <span className="eyebrow" style={{ color: "var(--muted)" }}>Verify</span>
+              <span className="num">1 read</span>
+              <span className="muted small">What <code>stiles.IsVerified(path)</code> answers, and what it covers</span>
+              <span className="link-accent">Check a realm →</span>
+            </Link>
           </div>
-          {summaries.length === 0 ? (
-            <div className="card card-pad muted">No realms yet. A realm registers itself from its own code with <code>stiles.Register</code>.</div>
-          ) : (
-            <div className="card rows">
-              {summaries.map((s) => (
-                <div key={s.path} className="svc">
-                  <div className="svc-head">
-                    <Link href={"/r/" + s.path}>{s.path}</Link>
-                    <span className="meta">
-                      <span>rules v{s.activeVersion} · suite {s.suite?.length ?? 0} · findings {s.findings?.length ?? 0}</span>
-                      <span className={"tag " + statusTone[s.status]}>{s.status.replace(/_/g, " ")}</span>
-                    </span>
-                  </div>
-                  <RunBars runs={s.runs ?? []} />
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       </section>
-
-      {latest.length > 0 && (
-        <section className="section">
-          <div className="wrap">
-            <div className="section-head">
-              <div>
-                <div className="eyebrow">Integrity records</div>
-                <h2 className="h2" style={{ marginTop: 8 }}>What the chain recorded lately.</h2>
-              </div>
-              <a className="link-accent" href={gnowebUrl(config.stiles)}>Same records on gnoweb →</a>
-            </div>
-            <RecordRows records={latest.map((x) => x.r)} realms={latest.map((x) => shortPath(x.realm))} />
-          </div>
-        </section>
-      )}
 
       <section className="section">
         <div className="wrap">

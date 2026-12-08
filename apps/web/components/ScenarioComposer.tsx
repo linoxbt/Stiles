@@ -56,7 +56,7 @@ export default function ScenarioComposer({ path, examples, invariants }: {
             <SignAction label="Run it on-chain" pkgPath={config.stiles} func="Run" args={[path, text]}
               onDone={(r) => { if (r.ok) setRecorded(true); }} />
           </div>
-          {recorded && <p className="small">Recorded. It's in the <Link className="link-accent" href={"/r/" + path + "#runs"}>runs list</Link>.</p>}
+          {recorded && <p className="small">Recorded. It's in the <Link className="link-accent" href={"/r/" + path + "/-/runs"}>runs list</Link>.</p>}
         </div>
       )}
     </div>
