@@ -37,16 +37,19 @@ export default function SignAction({ label, pkgPath, func, args, onDone }: {
         <button className="btn" onClick={sign} disabled={phase === "awaiting" || phase === "broadcasting"}>
           {phase === "awaiting" ? "Awaiting signature…" : phase === "broadcasting" ? "Broadcasting…" : label}
         </button>
-        <button className="btn secondary" onClick={() => setShowCli(!showCli)}>{showCli ? "Hide" : "Show"} gnokey command</button>
+        <button className="btn ghost" onClick={() => setShowCli(!showCli)}>{showCli ? "Hide" : "Show"} gnokey command</button>
       </div>
       {msg && <p className="small error">{msg}</p>}
       {result && result.ok && (
-        <div className="receipt">
-          <span className="ok">Included.</span> Tx <code>{result.hash}</code>{result.height ? <> at height <code>{result.height}</code></> : null}
+        <div className="banner st-ok" style={{ marginTop: 10 }}>
+          <span className="dot" /><span className="word" style={{ fontSize: 16 }}>Included</span>
+          <code className="small">tx {result.hash}</code>{result.height ? <code className="small side">height {result.height}</code> : null}
         </div>
       )}
-      {result && !result.ok && <div className="receipt error">Failed: {result.error}</div>}
-      {showCli && <pre className="box">{gnokeyCommand(pkgPath, func, args, config.chainId, config.rpc)}</pre>}
+      {result && !result.ok && <div className="banner st-bad" style={{ marginTop: 10 }}><span className="dot" /><span>Failed: {result.error}</span></div>}
+      {showCli && (
+        <pre className="code panel" style={{ marginTop: 10, whiteSpace: "pre-wrap", wordBreak: "break-all" }}>{gnokeyCommand(pkgPath, func, args, config.chainId, config.rpc)}</pre>
+      )}
     </div>
   );
 }
