@@ -12,9 +12,12 @@ NS=<your address namespace> GO=1 ./scripts/deploy.sh     # broadcast
 NS=<your address namespace> GO=1 ./scripts/seed.sh       # register v1, add S1-S6
 ```
 
-Before deploying v2, measure Onyx block time and set `minDelay` in
-`gno/r/tavernpoints/v2/tavernpoints.gno` so a proposal made right after v2 registers
-activates while the demo is still recording (10 blocks is the floor).
+Onyx block time, measured Dec 8 (heights 1,708,394 to 1,708,594): **3.8 s per block**. v2's
+`minDelay` is the floor, 10 blocks, so a rule change activates about 38 s after its proposal.
+In the video, propose right after v2 registers (about 2:05) to see the flip by about 2:43.
+
+Onyx's RPC sits behind Cloudflare, which sometimes answers automated requests itself; the
+deploy commands may need a retry.
 
 ## Measured costs (local node)
 
