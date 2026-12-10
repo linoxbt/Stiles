@@ -46,7 +46,7 @@ export default function Page() {
                 ["No realms, no banker", "Never import a realm, hold a realm value or use a banker. Stiles only hands it copies."],
                 ["Deterministic", "No map iteration order, no chain height except the height argument. Simulate must equal Run."],
                 ["Errors over panics", "A panic is recovered and recorded as a rejected step, but errors read better."],
-                ["At most 12 promises", "Unique IDs. RULES-REPRODUCE is added by Stiles itself."],
+                ["At most 9 promises", "Unique IDs. RULES-REPRODUCE is added by Stiles itself, so a successor can inherit one regression per promise."],
                 ["Public and immutable", "The harness path is named in every record and on every status, so readers can check it."],
               ].map(([t, d]) => <div key={t} className="card card-link"><span className="h3" style={{ fontSize: 17 }}>{t}</span><span className="muted small">{d}</span></div>)}
             </div>

@@ -41,7 +41,7 @@ storage authority. What a malicious harness can and can't do:
   hurts the realm that registered it.
 - **Forge Stiles events:** no. Events carry the emitting package's `pkg_path`; a harness's
   `FindingConfirmed` is attributed to the harness package [`z5_forged_event_filetest.gno`].
-- **Burn gas:** yes, at the caller's expense. Caps on steps (32), invariants (12), suite size (10)
+- **Burn gas:** yes, at the caller's expense. Caps on steps (32), invariants (9; the 870M worst case below was measured with 12, so it is conservative), suite size (10)
   and text (2,000 bytes) bound honest harnesses; the worst case allowed, registration and ten AddToSuite calls included, is about 870M gas
   [`z4_gas_worst_case_filetest.gno`], under the 3B block limit. Callers set `-gas-wanted`
   themselves (the web app and scripts ask for 1B on RunSuite).
