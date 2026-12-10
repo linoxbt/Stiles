@@ -56,4 +56,4 @@ func main(cur realm) {
 // step 2 h=2 attacker quest q2 -> ok
 // step 3 h=3 attacker claim 100 -> ok | FAIL INV-4 | INV-4: g1tzpstykqdqucv98s268vzs5wznazrerpmrv8l4: claimed 0 != credits 100
 // step 4 h=4 attacker claim 100 -> ok | FAIL INV-2,INV-4 | INV-2: g1tzpstykqdqucv98s268vzs5wznazrerpmrv8l4: credits 200 > points 100; INV-4: g1tzpstykqdqucv98s268vzs5wznazrerpmrv8l4: claimed 0 != credits 200
-// verdict VIOLATION at step 3; failed INV-4,INV-2; severity Critical
+// verdict VIOLATION at step 3; failed INV-4,INV-2; severity High

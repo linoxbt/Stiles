@@ -107,6 +107,9 @@ func Parse(text string) ([]Step, error) {
 		if !validOp(f[1]) {
 			return nil, stepErr(i, "op must be 1-16 lowercase letters")
 		}
+		if f[1] == OpWait {
+			return nil, stepErr(i, "wait takes no actor: write \"wait N\"")
+		}
 		args := f[2:]
 		if len(args) > MaxArgs {
 			return nil, stepErr(i, "more than 4 args")
@@ -114,6 +117,9 @@ func Parse(text string) ([]Step, error) {
 		for _, a := range args {
 			if len(a) > MaxArgLen {
 				return nil, stepErr(i, "arg longer than 64 bytes")
+			}
+			if !validArg(a) {
+				return nil, stepErr(i, "args may use only letters, digits and _ . : -")
 			}
 		}
 		steps = append(steps, Step{Actor: f[0], Op: f[1], Args: append([]string{}, args...)})
@@ -143,7 +149,13 @@ func Canonical(text string) (string, []Step, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	return Encode(steps), steps, nil
+	enc := Encode(steps)
+	// The stored form must itself be a valid scenario, or the evidence
+	// could not be reproduced later.
+	if again, err := Parse(enc); err != nil || Encode(again) != enc {
+		return "", nil, errors.New("scenario: does not survive re-encoding")
+	}
+	return enc, steps, nil
 }
 
 var aliasNames = []string{"admin", "alice", "attacker", "bob", "carol"}
@@ -200,6 +212,38 @@ func validOp(s string) bool {
 	}
 	return true
 }
+
+// validArg allows only characters that are safe inside a shell command, a
+// Gno string literal, Markdown and the line encodings Stiles stores.
+func validArg(s string) bool {
+	if len(s) == 0 {
+		return false
+	}
+	for _, c := range s {
+		ok := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+			c == '_' || c == '.' || c == ':' || c == '-'
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+// ValidInvariantID reports whether id is 1-16 characters of A-Z, 0-9 and '-'.
+func ValidInvariantID(id string) bool {
+	if len(id) == 0 || len(id) > 16 {
+		return false
+	}
+	for _, c := range id {
+		if !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+// Valid reports whether s is one of the five defined severities.
+func (s Severity) Valid() bool { return s >= Info && s <= Critical }
 
 func stepErr(i int, msg string) error {
 	return errors.New("scenario: step " + strconv.Itoa(i+1) + ": " + msg)

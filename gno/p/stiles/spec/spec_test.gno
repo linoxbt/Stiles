@@ -50,6 +50,11 @@ func TestParseErrors(t *testing.T) {
 		{"alice checkin;", "step 2: empty step"},
 		{"", "step 1: empty step"},
 		{"alice claim " + strings.Repeat("x", 65), "step 1: arg longer than 64 bytes"},
+		{"alice wait 5", "step 1: wait takes no actor"},
+		{"alice claim a|b", "step 1: args may use only"},
+		{"alice claim a`b", "step 1: args may use only"},
+		{"alice claim ->", "step 1: args may use only"},
+		{"alice quest q(1)", "step 1: args may use only"},
 	}
 	for _, c := range cases {
 		_, err := Parse(c.text)
@@ -82,4 +87,36 @@ func TestSeverityString(t *testing.T) {
 	uassert.Equal(t, "Critical", Critical.String())
 	uassert.Equal(t, "Info", Info.String())
 	uassert.True(t, High > Medium)
+}
+
+// Every accepted scenario survives re-encoding: same steps, same hash.
+func TestCanonicalRoundTrip(t *testing.T) {
+	for _, text := range []string{
+		"alice checkin; wait 100; bob claim 5",
+		"carol quest q1.a:b_c-d",
+		" attacker  claim 1 ;wait 1",
+	} {
+		canon, _, err := Canonical(text)
+		urequire.NoError(t, err, text)
+		again, _, err := Canonical(canon)
+		urequire.NoError(t, err, canon)
+		uassert.Equal(t, canon, again)
+	}
+}
+
+func TestValidInvariantID(t *testing.T) {
+	for _, id := range []string{"INV-1", "A", "RULES-REPRODUCE", "X0123456789ABCDE"} {
+		uassert.True(t, ValidInvariantID(id), id)
+	}
+	for _, id := range []string{"", "inv-1", "INV 1", "INV|1", "INV-1\n", "X0123456789ABCDEF", "INV_1"} {
+		uassert.False(t, ValidInvariantID(id), id)
+	}
+}
+
+func TestSeverityValid(t *testing.T) {
+	for s := Info; s <= Critical; s++ {
+		uassert.True(t, s.Valid(), s.String())
+	}
+	uassert.False(t, Severity(-1).Valid())
+	uassert.False(t, Severity(5).Valid())
 }

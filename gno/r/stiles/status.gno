@@ -19,7 +19,6 @@ const (
 const (
 	FlagRuleChangePending = "RULE_CHANGE_PENDING"
 	FlagLowFindings       = "LOW_FINDINGS"
-	FlagTierBReports      = "TIER_B_REPORTS"
 	FlagViolationHistory  = "VIOLATION_HISTORY"
 )
 
@@ -54,21 +53,19 @@ func computeFlags(r *Realm) []string {
 	if countFindings(r, spec.Low, spec.Medium) > 0 {
 		out = append(out, FlagLowFindings)
 	}
-	if r.BundleCount > 0 {
-		out = append(out, FlagTierBReports)
-	}
 	if r.Next != "" && countFindings(r, spec.High, spec.Critical) > 0 {
 		out = append(out, FlagViolationHistory)
 	}
 	return out
 }
 
-// countFindings counts r's findings with severity in [min, max].
+// countFindings counts r's findings with severity in [min, max], from the
+// per-severity counters confirmFinding keeps.
 func countFindings(r *Realm, min, max spec.Severity) int {
 	n := 0
-	for _, line := range r.findings {
-		if f := decodeFinding(r.Path, line); f.Severity >= min && f.Severity <= max {
-			n++
+	for s := min; s <= max; s++ {
+		if s.Valid() {
+			n += r.sevCount[int(s)]
 		}
 	}
 	return n

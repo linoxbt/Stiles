@@ -18,6 +18,7 @@ type counter struct {
 	dupIDs    bool
 	panicInv  bool
 	longErr   bool
+	badInv    string // "id", "sev", "nil", "desc", "reserved": one malformed invariant
 }
 
 func (c *counter) Reset(rs rules.RuleSet) { c.n, c.logged = 0, 0 }
@@ -64,6 +65,19 @@ func (c *counter) Invariants() []spec.Invariant {
 		}
 		out = append(out, spec.Invariant{ID: id, Severity: spec.Low, Desc: "always holds", Check: func() error { return nil }})
 	}
+	ok := func() error { return nil }
+	switch c.badInv {
+	case "id":
+		out = append(out, spec.Invariant{ID: "inv x|y", Severity: spec.Low, Desc: "bad id", Check: ok})
+	case "sev":
+		out = append(out, spec.Invariant{ID: "INV-S", Severity: spec.Severity(9), Desc: "bad severity", Check: ok})
+	case "nil":
+		out = append(out, spec.Invariant{ID: "INV-N", Severity: spec.Low, Desc: "no check"})
+	case "desc":
+		out = append(out, spec.Invariant{ID: "INV-D", Severity: spec.Low, Desc: "line one\n| ## injected", Check: ok})
+	case "reserved":
+		out = append(out, spec.Invariant{ID: "RULES-REPRODUCE", Severity: spec.Info, Desc: "shadow", Check: ok})
+	}
 	return out
 }
 
@@ -81,6 +95,14 @@ func TooManyInvariants() spec.Harness { return &counter{invs: spec.MaxInvariants
 
 // DuplicateIDs reports two invariants with the same ID.
 func DuplicateIDs() spec.Harness { return &counter{invs: 2, dupIDs: true} }
+
+// BadID, BadSeverity, NilCheck, BadDesc and Reserved each add one malformed
+// invariant that Stiles must refuse.
+func BadID() spec.Harness       { return &counter{invs: 1, badInv: "id"} }
+func BadSeverity() spec.Harness { return &counter{invs: 1, badInv: "sev"} }
+func NilCheck() spec.Harness    { return &counter{invs: 1, badInv: "nil"} }
+func BadDesc() spec.Harness     { return &counter{invs: 1, badInv: "desc"} }
+func Reserved() spec.Harness    { return &counter{invs: 1, badInv: "reserved"} }
 
 // Nil returns no harness at all.
 func Nil() spec.Harness { return nil }

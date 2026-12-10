@@ -35,7 +35,7 @@ func Render(p string) string {
 	case strings.HasPrefix(p, "verify/"):
 		return renderVerify(p[len("verify/"):])
 	}
-	return "# Not found\n\nUnknown page " + code(p) + ". Try the [home page](" + webPath("") + ").\n"
+	return "# Not found\n\nUnknown page " + code(safeEcho(p)) + ". Try the [home page](" + webPath("") + ").\n"
 }
 
 // ScopeSentence states exactly what the status covers. Every status ships with it.
@@ -50,8 +50,8 @@ func ScopeSentence(path string) string {
 		return "Replaced by " + r.Next + ". Read the successor's status."
 	case StatusViolationConfirmed:
 		n := countFindings(r, spec.High, spec.Critical)
-		return plural(n, "High or Critical finding") + " confirmed on-chain against engine " + r.Engine +
-			" via harness " + r.Harness + ". The engine is immutable, so only a successor can fix it."
+		return plural(n, "High or Critical finding") + " confirmed on-chain against declared engine " + r.Engine +
+			" via declared harness " + r.Harness + ". The engine is immutable, so only a successor can fix it."
 	case StatusRegistered:
 		return "Rules v" + strconv.Itoa(rv) + " and harness " + r.Harness + " are published. No suite yet."
 	case StatusUntested:
@@ -65,7 +65,7 @@ func ScopeSentence(path string) string {
 	}
 	lp := r.LastPass
 	return "Suite v" + strconv.Itoa(lp.SuiteVersion) + " (" + suiteSummary(r) + ") passed under rules v" +
-		strconv.Itoa(lp.RuleVersion) + " against engine " + r.Engine + " via harness " + r.Harness +
+		strconv.Itoa(lp.RuleVersion) + " against declared engine " + r.Engine + " via declared harness " + r.Harness +
 		" at block " + i64(lp.Height) + "."
 }
 
@@ -94,13 +94,16 @@ func renderHome() string {
 		r := v.(*Realm)
 		b.WriteString("| " + link(path, "realm/"+path) + " | **" + computeStatus(r) + "** | v" +
 			strconv.Itoa(activeVersion(r)) + " | " + strconv.Itoa(len(r.Suite)) + " scenarios | " +
-			strconv.Itoa(len(r.findings)) + " |\n")
+			strconv.Itoa(r.findings.size()) + " |\n")
 		return false
 	})
 	return b.String()
 }
 
 func renderRealm(path string) string {
+	if !validPath(path) {
+		return invalidPath(path)
+	}
 	r, ok := getRealm(path)
 	if !ok {
 		return "# " + path + "\n\n**UNREGISTERED**. " + statusMeaning[StatusUnregistered] +
@@ -115,9 +118,14 @@ func renderRealm(path string) string {
 	if flags := computeFlags(r); len(flags) > 0 {
 		b.WriteString("Flags: " + code(strings.Join(flags, ", ")) + "\n\n")
 	}
-	b.WriteString("| Engine | Harness | Admin | Registered | Min rule delay |\n|---|---|---|---|---|\n")
-	b.WriteString("| " + code(r.Engine) + " | " + code(r.Harness) + " | " + code(r.Admin.String()) +
+	admin := code(r.Admin.String())
+	if !r.AdminActed {
+		admin += " (named by the realm; unconfirmed until this address makes an admin call)"
+	}
+	b.WriteString("| Engine (declared) | Harness (declared) | Admin | Registered | Min rule delay |\n|---|---|---|---|---|\n")
+	b.WriteString("| " + code(r.Engine) + " | " + code(r.Harness) + " | " + admin +
 		" | block " + i64(r.RegisteredAt) + " | " + i64(r.MinDelay) + " blocks |\n\n")
+	b.WriteString("The engine and harness paths are what the realm declared when it registered; Stiles runs the harness factory it was given and can't check which package that function came from.\n\n")
 	if r.Prev != "" {
 		b.WriteString("Predecessor: " + link(r.Prev, "realm/"+r.Prev) + "\n\n")
 	}
@@ -176,12 +184,12 @@ func renderRealm(path string) string {
 	b.WriteString("```\n" + AuditLive(path, 0, MaxAuditRecords) + "\n```\n")
 
 	b.WriteString("\n## Findings\n\n")
-	if len(r.findings) == 0 {
+	if r.findings.size() == 0 {
 		b.WriteString("None confirmed.\n")
 	} else {
 		b.WriteString("| Finding | Invariant | Severity | Run | Rules |\n|---|---|---|---|---|\n")
-		for _, line := range r.findings {
-			f := decodeFinding(path, line)
+		for i := 0; i < r.findings.size(); i++ {
+			f := decodeFinding(path, r.findings.at(i))
 			b.WriteString("| " + link(f.ID, "finding/"+f.ID) + " | " + f.Invariant + " | " + f.Severity.String() +
 				" | " + link(f.RunID, "run/"+f.RunID) + " | v" + strconv.Itoa(f.RuleVersion) + " |\n")
 		}
@@ -200,10 +208,11 @@ func renderRealm(path string) string {
 		}
 	}
 
-	b.WriteString("\n## Timeline\n\nThe newest records of the hash-linked history (" + plural(len(r.records), "record") + ").\n\n")
+	b.WriteString("\n## Timeline\n\nThe newest records of the hash-linked history (" + plural(r.records.size(), "record") +
+		"; export them all with `RecordsText(path, from, limit)`).\n\n")
 	b.WriteString("| # | Block | Kind | Ref | Hash |\n|---|---|---|---|---|\n")
-	for i := len(r.records) - 1; i >= 0 && i >= len(r.records)-10; i-- {
-		rec := decodeRecord(path, r.records[i])
+	for i := r.records.size() - 1; i >= 0 && i >= r.records.size()-10; i-- {
+		rec := decodeRecord(path, r.records.at(i))
 		b.WriteString("| " + i64(rec.Seq) + " | " + i64(rec.Height) + " | " + rec.Kind + " | " + cell(shortHashes(rec.Ref)) +
 			" | " + code(short(rec.Hash)) + " |\n")
 	}
@@ -216,27 +225,26 @@ func renderRealm(path string) string {
 
 func renderPromises(r *Realm) string {
 	var invs []spec.Invariant
-	err := safeCall(func() {
-		h := r.factory()
-		h.Reset(r.Versions[activeVersion(r)-1].RuleSet.Copy())
-		invs = h.Invariants()
-	})
-	if err != nil {
-		return "The harness could not list its invariants: " + cell(err.Error()) + "\n"
+	problem := ""
+	if err := safeCall(func() { invs, problem = listInvariants(r, r.Versions[activeVersion(r)-1].RuleSet) }); err != nil {
+		problem = err.Error()
+	}
+	if problem != "" {
+		return "The harness could not list valid invariants: " + cell(safeEcho(problem)) + "\n"
 	}
 	var b strings.Builder
 	b.WriteString("| ID | Severity | Promise |\n|---|---|---|\n")
 	for _, inv := range invs {
 		b.WriteString("| " + cell(inv.ID) + " | " + inv.Severity.String() + " | " + cell(inv.Desc) + " |\n")
 	}
-	b.WriteString("| " + InvRulesReproduce + " | High | Every score can be recomputed from the published rules |\n")
+	b.WriteString("| " + InvRulesReproduce + " | High | " + rulesReproduceDesc + " |\n")
 	return b.String()
 }
 
 func renderRun(id string) string {
 	run, ok := getRun(id)
 	if !ok {
-		return "# Run not found\n\nNo run " + code(id) + ".\n"
+		return "# Run not found\n\nNo run " + code(safeEcho(id)) + ".\n"
 	}
 	r := mustRealm(run.Realm)
 	canon, _ := scenarioOfRun(r, run.ID)
@@ -262,8 +270,13 @@ func renderRun(id string) string {
 		b.WriteString(traceRow(line))
 	}
 	b.WriteString("\nEvidence hash: " + code(run.EvidenceHash) + "\n\n")
-	b.WriteString("## Reproduce it yourself\n\nFree and read-only:\n\n```\ngnokey query vm/qeval --remote <rpc> --data '" +
-		selfPkgPath + ".Simulate(`" + run.Realm + "`, `" + canon + "`)'\n```\n\n")
+	b.WriteString("## Reproduce it yourself\n\nFree and read-only:\n\n")
+	if shellSafe(run.Realm) && shellSafe(canon) {
+		b.WriteString("```\ngnokey query vm/qeval --remote <rpc> --data '" +
+			selfPkgPath + ".Simulate(\"" + run.Realm + "\", \"" + canon + "\")'\n```\n\n")
+	} else {
+		b.WriteString("This scenario contains characters that can't be shown safely as a shell command; call `Simulate` with the scenario above.\n\n")
+	}
 	if run.RuleVersion != activeVersion(r) {
 		b.WriteString("Rules have changed since this run (now v" + strconv.Itoa(activeVersion(r)) +
 			"), so a simulation today uses the new rules. The stored trace above is the record for v" +
@@ -277,7 +290,7 @@ func renderRun(id string) string {
 func renderFinding(id string) string {
 	f, ok := getFinding(id)
 	if !ok {
-		return "# Finding not found\n\nNo finding " + code(id) + ".\n"
+		return "# Finding not found\n\nNo finding " + code(safeEcho(id)) + ".\n"
 	}
 	r := mustRealm(f.Realm)
 	canon, _ := scenarioOfRun(r, f.RunID)
@@ -288,9 +301,6 @@ func renderFinding(id string) string {
 	b.WriteString("| Realm | Engine | Rules | Scenario |\n|---|---|---|---|\n")
 	b.WriteString("| " + link(f.Realm, "realm/"+f.Realm) + " | " + code(r.Engine) + " | v" + strconv.Itoa(f.RuleVersion) +
 		" | " + code(canon) + " |\n\n")
-	if f.Note != "" {
-		b.WriteString("Admin note: " + f.Note + "\n\n")
-	}
 	if r.Next != "" {
 		b.WriteString("Fixed in a successor? Read " + link(r.Next, "realm/"+r.Next) + ".\n")
 	}
@@ -298,6 +308,9 @@ func renderFinding(id string) string {
 }
 
 func renderVerify(path string) string {
+	if !validPath(path) {
+		return invalidPath(path)
+	}
 	r, ok := getRealm(path)
 	lines := []string{"path: " + path, "status: " + StatusOf(path), "verified: " + strconv.FormatBool(IsVerified(path))}
 	if ok {
@@ -311,10 +324,10 @@ func renderVerify(path string) string {
 			"suite_version: "+strconv.Itoa(r.SuiteVersion),
 			"suite_size: "+strconv.Itoa(len(r.Suite)),
 			"open_high_findings: "+strconv.Itoa(countFindings(r, spec.High, spec.Critical)),
-			"open_findings: "+strconv.Itoa(len(r.findings)),
+			"open_findings: "+strconv.Itoa(r.findings.size()),
 			"last_pass_height: "+passHeight,
-			"engine: "+r.Engine,
-			"harness: "+r.Harness,
+			"engine_declared: "+r.Engine,
+			"harness_declared: "+r.Harness,
 			"successor: "+r.Next,
 		)
 	}
@@ -361,14 +374,69 @@ func traceRow(line string) string {
 	return "| " + step + " | " + height + " | " + code(action) + " | " + cell(result) + " | " + failed + " | " + cell(detail) + " |\n"
 }
 
+// runFor finds the run of scenario hash under rule version rv, through the
+// realm's dedupe index (an avl tree, so the lookup cost stays logarithmic).
 func runFor(r *Realm, hash string, rv int) (*RunRecord, bool) {
-	key := hash + "|" + strconv.Itoa(rv)
-	for i, k := range r.runKeys {
-		if k == key {
-			return decodeRun(r, r.runs[i]), true
+	v := r.dedupe.Get(runKey(hash, rv))
+	if v == nil {
+		return nil, false
+	}
+	return decodeRun(r, r.runs.at(v.(int))), true
+}
+
+func runKey(hash string, rv int) string { return "r|" + hash + "|" + strconv.Itoa(rv) }
+
+// validPath accepts 1-200 characters of A-Z, a-z, 0-9 and _ . / - : the
+// shape of a package path. Anything else in a page URL is never echoed raw.
+func validPath(p string) bool {
+	if len(p) == 0 || len(p) > 200 {
+		return false
+	}
+	for _, c := range p {
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '/' || c == '-') {
+			return false
 		}
 	}
-	return nil, false
+	return true
+}
+
+func invalidPath(p string) string {
+	return "# Not a realm path\n\n" + code(safeEcho(p)) + " is not a package path.\n"
+}
+
+// shellSafe reports whether s can sit inside a single-quoted shell argument
+// and a double-quoted Gno string unchanged: scenario text and package paths
+// only use these characters, since spec.Parse restricts scenario arguments.
+func shellSafe(s string) bool {
+	for _, c := range s {
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+			c == ' ' || c == ';' || c == '_' || c == '.' || c == ':' || c == '/' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+// safeEcho shows untrusted text (a URL argument, a harness message) without
+// letting it form Markdown: only letters, digits and a few punctuation marks
+// survive, everything else becomes '?', and it is cut to 120 characters.
+func safeEcho(s string) string {
+	var b strings.Builder
+	n := 0
+	for _, c := range s {
+		if n == 120 {
+			b.WriteString("...")
+			break
+		}
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+			c == ' ' || c == '_' || c == '.' || c == '/' || c == '-' || c == ':' || c == ',' || c == '=' {
+			b.WriteRune(c)
+		} else {
+			b.WriteRune('?')
+		}
+		n++
+	}
+	return b.String()
 }
 
 func suiteSummary(r *Realm) string {
@@ -393,8 +461,23 @@ func link(text, page string) string { return "[" + cell(text) + "](" + webPath(p
 
 func code(s string) string { return "`" + strings.ReplaceAll(s, "`", "'") + "`" }
 
+// cell makes text safe for one Markdown table cell: newlines become spaces
+// and every Markdown control character is backslash-escaped, so harness text
+// (invariant descriptions, error details) can't form links, HTML or emphasis.
 func cell(s string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(s, "|", "\\|"), "\n", " ")
+	var b strings.Builder
+	for _, c := range s {
+		switch c {
+		case '\n', '\r':
+			b.WriteRune(' ')
+		case '\\', '`', '*', '_', '[', ']', '<', '>', '#', '|', '!', '(', ')', '~':
+			b.WriteRune('\\')
+			b.WriteRune(c)
+		default:
+			b.WriteRune(c)
+		}
+	}
+	return b.String()
 }
 
 func short(h string) string {

@@ -251,10 +251,12 @@ func TestStatusTransitions(cur realm, t *testing.T) {
 
 // addFinding stands in for a Run that confirmed a finding (status tests only).
 func addFinding(r *Realm, invariant string, sev spec.Severity, scenario string) {
-	findLoc = append(findLoc, r.Path+"|"+strconv.Itoa(len(r.findings)))
-	r.findings = append(r.findings, encodeFinding(Finding{
-		ID: "fnd-" + strconv.Itoa(len(findLoc)), Invariant: invariant, Severity: sev, Scenario: scenario,
+	findLoc.add(r.Path + "|" + strconv.Itoa(r.findings.size()))
+	r.findings.add(encodeFinding(Finding{
+		ID: "fnd-" + strconv.Itoa(findLoc.size()), Invariant: invariant, Severity: sev, Scenario: scenario,
 	}))
+	r.dedupe.Set("f|"+invariant+"|"+scenario, true)
+	r.sevCount[int(sev)]++
 }
 
 // T-ST-12: successors need the same admin and the old admin's direct confirmation.

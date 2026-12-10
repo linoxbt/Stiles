@@ -1,6 +1,7 @@
 package stiles
 
 import (
+	"gno.land/p/nt/avl/v0"
 	"gno.land/p/stilesdev/stiles/rules"
 	"gno.land/p/stilesdev/stiles/spec"
 )
@@ -25,15 +26,16 @@ type Realm struct {
 	Prev string // predecessor this realm named at registration
 	Next string // successor, set once its predecessor's admin confirms
 
-	LastPass    *PassRef // nil until a full suite pass
-	BundleCount int      // Tier B bundles attached (P1)
-	LastHash    string
+	LastPass   *PassRef // nil until a full suite pass
+	LastHash   string
+	AdminActed bool // the admin has made at least one admin call (set by mustAdmin)
 
 	// Compact string storage (see state.gno).
-	records  []string // encodeRecord lines, seq = index+1
-	runs     []string // encodeRun: header line, newline, trace
-	runKeys  []string // "scenarioHash|ruleVersion", parallel to runs (dedupe)
-	findings []string // encodeFinding lines, in confirmation order
+	records  lines    // encodeRecord lines, seq = index+1
+	runs     lines    // encodeRun: header line, newline, trace
+	findings lines    // encodeFinding lines, in confirmation order
+	dedupe   avl.Tree // "r|scenarioHash|ruleVersion" -> run index; "f|invariant|scenarioHash" -> true
+	sevCount [5]int   // findings per severity, Info..Critical
 }
 
 // RuleVersion is one version of the rulebook.
@@ -57,7 +59,6 @@ type PassRef struct {
 	RuleVersion  int
 	SuiteVersion int
 	Height       int64
-	RunIDs       []string
 }
 
 // StepTrace is what happened at one step of a sandbox run. It exists only
@@ -118,7 +119,6 @@ type Finding struct {
 	RunID       string
 	RuleVersion int
 	ConfirmedAt int64
-	Note        string
 }
 
 // Record is one entry of a realm's append-only, hash-linked history,
@@ -146,7 +146,4 @@ const (
 	KindSuiteFail      = "SUITE_FAIL"
 	KindFinding        = "FINDING"
 	KindSuccessor      = "SUCCESSOR"
-	KindNote           = "NOTE"
-	KindBundle         = "BUNDLE"
-	KindLiveAudit      = "LIVE_AUDIT"
 )

@@ -77,7 +77,7 @@ func TestS5DoubleClaimOnV1(cur realm, t *testing.T) {
 	uassert.Equal(t, VerdictViolation, run.Verdict)
 	uassert.Equal(t, 2, run.FirstFailStep) // zero-based: step 3
 	uassert.Equal(t, "INV-4", run.Invariant)
-	uassert.Equal(t, spec.Critical.String(), run.Severity.String()) // the worst failure, INV-2
+	uassert.Equal(t, spec.High.String(), run.Severity.String()) // the first failure's, INV-4 (spec 7.6)
 	uassert.Equal(t, "INV-4,INV-2", run.Failed)
 	sr := sandbox(t, path, s5)
 	urequire.Equal(t, 4, len(sr.Steps))
@@ -176,7 +176,7 @@ func TestChallengeRunOverturnsVerified(cur realm, t *testing.T) {
 	uassert.Equal(t, StatusViolationConfirmed, StatusOf(path))
 	uassert.False(t, IsVerified(path))
 	// A suite pass can't clear it: the engine is immutable.
-	uassert.Equal(t, "FAIL 0/1", RunSuite(cross(cur), path))
+	uassert.Equal(t, "BLOCKED 1/1: 2 High or Critical findings", RunSuite(cross(cur), path))
 	uassert.Equal(t, StatusViolationConfirmed, StatusOf(path))
 }
 
@@ -212,11 +212,11 @@ func TestSimulateMatchesRun(cur realm, t *testing.T) {
 	uassert.Equal(t, 0, len(RecentRuns(path, 50)))
 	uassert.Equal(t, 0, len(FindingIDs(path)))
 	uassert.True(t, strings.Contains(sim, "step 3 h=3 attacker claim 100 -> ok | FAIL INV-4"), sim)
-	uassert.True(t, strings.HasSuffix(sim, "verdict VIOLATION at step 3; failed INV-4,INV-2; severity Critical"), sim)
+	uassert.True(t, strings.HasSuffix(sim, "verdict VIOLATION at step 3; failed INV-4,INV-2; severity High"), sim)
 
 	id := Run(cross(cur), path, s5)
 	uassert.Equal(t, sim, RunTrace(id))
-	uassert.True(t, strings.HasPrefix(RunSummary(id), id+" "+path+" VIOLATION 3 INV-4 Critical 1 0 "), RunSummary(id))
+	uassert.True(t, strings.HasPrefix(RunSummary(id), id+" "+path+" VIOLATION 3 INV-4 High 1 0 "), RunSummary(id))
 	uassert.Equal(t, evidenceHash(sim, 0), mustGetRun(t, id).EvidenceHash)
 
 	uassert.PanicsContains(t, cur, ErrScenarioParse, func() { Simulate(path, "mallory claim 1") })
@@ -263,7 +263,7 @@ func TestBrokenHarnesses(cur realm, t *testing.T) {
 		{"gno.land/r/test/p2/nil", testharness.Nil, ErrHarness + ": factory returned nil"},
 		{"gno.land/r/test/p2/panicf", testharness.PanicFactory, ErrHarness + ": factory: PANIC: factory blew up"},
 		{"gno.land/r/test/p2/many", testharness.TooManyInvariants, ErrHarness + ": more than 12 invariants"},
-		{"gno.land/r/test/p2/dup", testharness.DuplicateIDs, ErrHarness + ": invariant IDs must be unique and non-empty, with a Check"},
+		{"gno.land/r/test/p2/dup", testharness.DuplicateIDs, ErrHarness + ": invariant IDs must be unique, 1-16 of A-Z, 0-9 or '-'"},
 	}
 	for _, c := range cases {
 		registerTest(cur, c.path, c.f)

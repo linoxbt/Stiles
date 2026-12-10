@@ -66,7 +66,7 @@ func OpenFindings(path string, min spec.Severity) int {
 // Latest returns the newest integrity record. Panics if unregistered.
 func Latest(path string) Record {
 	r := mustRealm(path)
-	return decodeRecord(path, r.records[len(r.records)-1])
+	return decodeRecord(path, r.records.at(r.records.size()-1))
 }
 
 // RecordsText dumps records [from, from+limit) one per line, oldest first:
@@ -81,8 +81,8 @@ func RecordsText(path string, from, limit int) string {
 		limit = 100
 	}
 	lines := []string{}
-	for i := from - 1; i < len(r.records) && i < from-1+limit; i++ {
-		lines = append(lines, r.records[i])
+	for i := from - 1; i < r.records.size() && i < from-1+limit; i++ {
+		lines = append(lines, r.records.at(i))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -140,23 +140,25 @@ func RecentRuns(path string, limit int) []string {
 		limit = 50
 	}
 	var out []string
-	for i := len(r.runs) - 1; i >= 0 && len(out) < limit; i-- {
-		out = append(out, r.runs[i][:strings.Index(r.runs[i], "|")])
+	for i := r.runs.size() - 1; i >= 0 && len(out) < limit; i-- {
+		line := r.runs.at(i)
+		out = append(out, line[:strings.Index(line, "|")])
 	}
 	return out
 }
 
 // RunCount returns how many runs the realm has.
-func RunCount(path string) int { return len(mustRealm(path).runs) }
+func RunCount(path string) int { return mustRealm(path).runs.size() }
 
 // RecordCount returns how many integrity records the realm has.
-func RecordCount(path string) int { return len(mustRealm(path).records) }
+func RecordCount(path string) int { return mustRealm(path).records.size() }
 
 // FindingIDs lists the realm's findings, oldest first.
 func FindingIDs(path string) []string {
 	r := mustRealm(path)
-	out := make([]string, 0, len(r.findings))
-	for _, line := range r.findings {
+	out := make([]string, 0, r.findings.size())
+	for i := 0; i < r.findings.size(); i++ {
+		line := r.findings.at(i)
 		out = append(out, line[:strings.Index(line, "|")])
 	}
 	return out

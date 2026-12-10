@@ -13,7 +13,7 @@ import (
 // appendRecord adds one entry to r's hash-linked history.
 func appendRecord(r *Realm, kind, ref string, ruleVersion int) Record {
 	rec := Record{
-		Seq:          int64(len(r.records) + 1),
+		Seq:          int64(r.records.size() + 1),
 		Realm:        r.Path,
 		Kind:         kind,
 		Ref:          clean(ref),
@@ -23,7 +23,7 @@ func appendRecord(r *Realm, kind, ref string, ruleVersion int) Record {
 		PrevHash:     r.LastHash,
 	}
 	rec.Hash = RecordHash(rec.PrevHash, rec.Realm, rec.Kind, rec.Ref, rec.RuleVersion, rec.SuiteVersion, rec.Height, rec.Seq)
-	r.records = append(r.records, encodeRecord(rec))
+	r.records.add(encodeRecord(rec))
 	r.LastHash = rec.Hash
 	return rec
 }
@@ -58,7 +58,7 @@ func decodeRecord(path, line string) Record {
 func encodeRun(run *RunRecord) string {
 	return strings.Join([]string{
 		run.ID, run.Scenario, strconv.Itoa(run.RuleVersion), strconv.Itoa(run.SuiteVersion), run.Verdict,
-		strconv.Itoa(run.FirstFailStep), run.Invariant, strconv.Itoa(int(run.Severity)), run.Failed,
+		strconv.Itoa(run.FirstFailStep), clean(run.Invariant), strconv.Itoa(int(run.Severity)), clean(run.Failed),
 		run.Runner.String(), i64(run.Height), run.EvidenceHash,
 	}, "|") + "\n" + run.Trace
 }
@@ -74,16 +74,17 @@ func decodeRun(r *Realm, s string) *RunRecord {
 	}
 }
 
-// encodeFinding: id|invariant|severity|scenario|runID|ruleVersion|confirmedAt|note
+// encodeFinding: id|invariant|severity|scenario|runID|ruleVersion|confirmedAt.
+// Invariant IDs are checked by collectInvariants (A-Z, 0-9, '-'), so no field holds '|'.
 func encodeFinding(f Finding) string {
-	return strings.Join([]string{f.ID, f.Invariant, strconv.Itoa(int(f.Severity)), f.Scenario, f.RunID,
-		strconv.Itoa(f.RuleVersion), i64(f.ConfirmedAt), clean(f.Note)}, "|")
+	return strings.Join([]string{f.ID, clean(f.Invariant), strconv.Itoa(int(f.Severity)), f.Scenario, f.RunID,
+		strconv.Itoa(f.RuleVersion), i64(f.ConfirmedAt)}, "|")
 }
 
 func decodeFinding(path, line string) Finding {
 	f := strings.Split(line, "|")
 	return Finding{ID: f[0], Realm: path, Invariant: f[1], Severity: spec.Severity(atoi(f[2])), Scenario: f[3],
-		RunID: f[4], RuleVersion: atoi(f[5]), ConfirmedAt: atoi64(f[6]), Note: f[7]}
+		RunID: f[4], RuleVersion: atoi(f[5]), ConfirmedAt: atoi64(f[6])}
 }
 
 // clean keeps '|' and newlines out of stored fields, so lines stay parseable.

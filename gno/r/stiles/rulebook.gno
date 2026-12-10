@@ -55,16 +55,7 @@ func CancelRules(cur realm, path string) {
 }
 
 // activeVersion is the highest uncancelled version whose ActivateAt has been reached.
-func activeVersion(r *Realm) int {
-	h := runtime.ChainHeight()
-	for i := len(r.Versions) - 1; i >= 0; i-- {
-		v := r.Versions[i]
-		if !v.Cancelled && v.ActivateAt <= h {
-			return i + 1
-		}
-	}
-	return 1 // v1 is active from registration
-}
+func activeVersion(r *Realm) int { return versionAt(r, runtime.ChainHeight()) }
 
 // pendingVersion is the uncancelled version still waiting for its height.
 func pendingVersion(r *Realm) (int, bool) {

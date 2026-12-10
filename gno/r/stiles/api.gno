@@ -12,7 +12,9 @@ import (
 // JSON reads for front ends: one free qeval per page. Hand-built, since the
 // stdlib has no encoder; every string goes through jsonString.
 
-// RealmsJSON lists registered realms: [{path,status,rules,suite,findings}].
+// RealmsJSON lists every registered realm with what list pages show, so a
+// front end needs one query for all of them. It never runs a realm's own
+// code (harness or ledger getter), so one broken realm can't break the list.
 func RealmsJSON() string {
 	var items []string
 	realms.Iterate("", "", func(path string, v any) bool {
@@ -20,16 +22,27 @@ func RealmsJSON() string {
 		items = append(items, obj(
 			"path", jsonString(path),
 			"status", jsonString(computeStatus(r)),
+			"scope", jsonString(ScopeSentence(path)),
+			"flags", strArray(computeFlags(r)),
 			"rules", strconv.Itoa(activeVersion(r)),
 			"suite", strconv.Itoa(len(r.Suite)),
-			"findings", strconv.Itoa(len(r.findings)),
+			"suiteVersion", strconv.Itoa(r.SuiteVersion),
+			"findings", strconv.Itoa(r.findings.size()),
+			"high", strconv.Itoa(countFindings(r, spec.High, spec.Critical)),
+			"latestFinding", latestFindingJSON(r),
+			"recordCount", strconv.Itoa(r.records.size()),
+			"runCount", strconv.Itoa(r.runs.size()),
+			"runs", runsJSON(r, 10),
+			"records", recordsJSON(r, 10),
 		))
 		return false
 	})
 	return "[" + strings.Join(items, ",") + "]"
 }
 
-// SummaryJSON is everything a realm page shows, as one JSON object.
+// SummaryJSON is everything a realm page shows except the promises and the
+// live audit, as one JSON object. Like RealmsJSON it never runs the realm's
+// own code; PromisesJSON and AuditLive do, separately.
 // For an unregistered path it is {"path":...,"status":"UNREGISTERED","scope":...}.
 func SummaryJSON(path string) string {
 	r, ok := getRealm(path)
@@ -41,17 +54,8 @@ func SummaryJSON(path string) string {
 
 	var versions []string
 	for i, v := range r.Versions {
-		state := "superseded"
-		switch {
-		case v.Cancelled:
-			state = "cancelled"
-		case i+1 == rv:
-			state = "active"
-		case v.ActivateAt > h:
-			state = "pending"
-		}
 		versions = append(versions, obj("version", strconv.Itoa(i+1), "text", jsonString(v.RuleSet.Encode()),
-			"proposedAt", i64(v.ProposedAt), "activateAt", i64(v.ActivateAt), "state", jsonString(state)))
+			"proposedAt", i64(v.ProposedAt), "activateAt", i64(v.ActivateAt), "state", jsonString(versionState(r, i, rv, h))))
 	}
 	pending := "null"
 	if pv, ok := pendingVersion(r); ok {
@@ -70,39 +74,9 @@ func SummaryJSON(path string) string {
 	}
 
 	var findings []string
-	for _, line := range r.findings {
-		f := decodeFinding(path, line)
-		findings = append(findings, obj("id", jsonString(f.ID), "invariant", jsonString(f.Invariant),
-			"severity", jsonString(f.Severity.String()), "run", jsonString(f.RunID), "ruleVersion", strconv.Itoa(f.RuleVersion),
-			"scenario", jsonString(f.Scenario)))
+	for i := 0; i < r.findings.size(); i++ {
+		findings = append(findings, findingJSON(decodeFinding(path, r.findings.at(i))))
 	}
-
-	var runs []string
-	for _, id := range RecentRuns(path, 10) {
-		run, _ := getRun(id)
-		runs = append(runs, obj("id", jsonString(run.ID), "verdict", jsonString(run.Verdict),
-			"ruleVersion", strconv.Itoa(run.RuleVersion), "suiteVersion", strconv.Itoa(run.SuiteVersion), "height", i64(run.Height)))
-	}
-
-	var records []string
-	for i := len(r.records) - 1; i >= 0 && i >= len(r.records)-20; i-- {
-		rec := decodeRecord(path, r.records[i])
-		records = append(records, obj("seq", i64(rec.Seq), "height", i64(rec.Height), "kind", jsonString(rec.Kind),
-			"ref", jsonString(rec.Ref), "hash", jsonString(rec.Hash), "prevHash", jsonString(rec.PrevHash),
-			"ruleVersion", strconv.Itoa(rec.RuleVersion), "suiteVersion", strconv.Itoa(rec.SuiteVersion)))
-	}
-
-	var promises []string
-	_ = safeCall(func() {
-		hs := r.factory()
-		hs.Reset(r.Versions[rv-1].RuleSet.Copy())
-		for _, inv := range hs.Invariants() {
-			promises = append(promises, obj("id", jsonString(inv.ID), "severity", jsonString(inv.Severity.String()),
-				"desc", jsonString(inv.Desc)))
-		}
-	})
-	promises = append(promises, obj("id", jsonString(InvRulesReproduce), "severity", jsonString(spec.High.String()),
-		"desc", jsonString("Every score can be recomputed from the published rules")))
 
 	lastPass := "null"
 	if r.LastPass != nil {
@@ -119,6 +93,7 @@ func SummaryJSON(path string) string {
 		"engine", jsonString(r.Engine),
 		"harness", jsonString(r.Harness),
 		"admin", jsonString(r.Admin.String()),
+		"adminActed", strconv.FormatBool(r.AdminActed),
 		"registeredAt", i64(r.RegisteredAt),
 		"minDelay", i64(r.MinDelay),
 		"prev", jsonString(r.Prev),
@@ -130,13 +105,115 @@ func SummaryJSON(path string) string {
 		"suiteVersion", strconv.Itoa(r.SuiteVersion),
 		"suite", "["+strings.Join(suite, ",")+"]",
 		"lastPass", lastPass,
-		"promises", "["+strings.Join(promises, ",")+"]",
 		"findings", "["+strings.Join(findings, ",")+"]",
-		"runs", "["+strings.Join(runs, ",")+"]",
-		"recordCount", strconv.Itoa(len(r.records)),
-		"records", "["+strings.Join(records, ",")+"]",
-		"audit", jsonString(AuditLive(path, 0, MaxAuditRecords)),
+		"runCount", strconv.Itoa(r.runs.size()),
+		"runs", runsJSON(r, 50),
+		"recordCount", strconv.Itoa(r.records.size()),
+		"records", recordsJSON(r, 20),
 	)
+}
+
+// PromisesJSON lists the harness's invariants under the active rules, plus
+// RULES-REPRODUCE: {"promises":[{id,severity,desc}],"error":""}. It runs the
+// harness, so a broken harness makes "error" non-empty (or, for a harness
+// declared in the realm itself, can abort this one query).
+func PromisesJSON(path string) string {
+	r := mustRealm(path)
+	var invs []spec.Invariant
+	problem := ""
+	if err := safeCall(func() { invs, problem = listInvariants(r, r.Versions[activeVersion(r)-1].RuleSet) }); err != nil {
+		problem = err.Error()
+	}
+	var items []string
+	for _, inv := range invs {
+		items = append(items, obj("id", jsonString(inv.ID), "severity", jsonString(inv.Severity.String()),
+			"desc", jsonString(inv.Desc)))
+	}
+	items = append(items, obj("id", jsonString(InvRulesReproduce), "severity", jsonString(spec.High.String()),
+		"desc", jsonString(rulesReproduceDesc)))
+	return obj("promises", "["+strings.Join(items, ",")+"]", "error", jsonString(problem))
+}
+
+// RecordsJSON lists records [from, from+limit) oldest first, at most 100,
+// for paging through and exporting a realm's whole history.
+func RecordsJSON(path string, from, limit int) string {
+	r := mustRealm(path)
+	if from < 1 {
+		from = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 100
+	}
+	var out []string
+	for i := from - 1; i < r.records.size() && i < from-1+limit; i++ {
+		out = append(out, recordJSON(decodeRecord(path, r.records.at(i))))
+	}
+	return obj("total", strconv.Itoa(r.records.size()), "records", "["+strings.Join(out, ",")+"]")
+}
+
+// FindingJSON is one finding with its scenario text, or null.
+func FindingJSON(id string) string {
+	f, ok := getFinding(id)
+	if !ok {
+		return "null"
+	}
+	r := mustRealm(f.Realm)
+	canon, _ := scenarioOfRun(r, f.RunID)
+	return obj("finding", findingJSON(f), "realm", jsonString(f.Realm), "engine", jsonString(r.Engine),
+		"harness", jsonString(r.Harness), "scenarioText", jsonString(canon), "confirmedAt", i64(f.ConfirmedAt),
+		"next", jsonString(r.Next))
+}
+
+func versionState(r *Realm, i, rv int, h int64) string {
+	v := r.Versions[i]
+	switch {
+	case v.Cancelled:
+		return "cancelled"
+	case i+1 == rv:
+		return "active"
+	case v.ActivateAt > h:
+		return "pending"
+	}
+	return "superseded"
+}
+
+func findingJSON(f Finding) string {
+	return obj("id", jsonString(f.ID), "invariant", jsonString(f.Invariant),
+		"severity", jsonString(f.Severity.String()), "run", jsonString(f.RunID), "ruleVersion", strconv.Itoa(f.RuleVersion),
+		"scenario", jsonString(f.Scenario), "confirmedAt", i64(f.ConfirmedAt))
+}
+
+func latestFindingJSON(r *Realm) string {
+	if r.findings.size() == 0 {
+		return "null"
+	}
+	return findingJSON(decodeFinding(r.Path, r.findings.at(r.findings.size()-1)))
+}
+
+// runsJSON lists up to limit runs, newest first.
+func runsJSON(r *Realm, limit int) string {
+	var out []string
+	for i := r.runs.size() - 1; i >= 0 && len(out) < limit; i-- {
+		run := decodeRun(r, r.runs.at(i))
+		out = append(out, obj("id", jsonString(run.ID), "verdict", jsonString(run.Verdict),
+			"ruleVersion", strconv.Itoa(run.RuleVersion), "suiteVersion", strconv.Itoa(run.SuiteVersion), "height", i64(run.Height)))
+	}
+	return "[" + strings.Join(out, ",") + "]"
+}
+
+// recordsJSON lists up to limit records, newest first.
+func recordsJSON(r *Realm, limit int) string {
+	var out []string
+	for i := r.records.size() - 1; i >= 0 && len(out) < limit; i-- {
+		out = append(out, recordJSON(decodeRecord(r.Path, r.records.at(i))))
+	}
+	return "[" + strings.Join(out, ",") + "]"
+}
+
+func recordJSON(rec Record) string {
+	return obj("seq", i64(rec.Seq), "height", i64(rec.Height), "kind", jsonString(rec.Kind),
+		"ref", jsonString(rec.Ref), "hash", jsonString(rec.Hash), "prevHash", jsonString(rec.PrevHash),
+		"ruleVersion", strconv.Itoa(rec.RuleVersion), "suiteVersion", strconv.Itoa(rec.SuiteVersion))
 }
 
 // RunJSON is one run, with its trace text and scenario.

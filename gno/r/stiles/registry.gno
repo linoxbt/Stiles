@@ -83,8 +83,11 @@ func Register(cur realm, admin address, engine, harness string, f spec.Factory,
 
 // ConfirmSuccessor links prevPath to nextPath. It must be a direct call by
 // the predecessor's admin, and nextPath must have named prevPath when it
-// registered. The successor inherits every scenario that confirmed a finding
-// on the predecessor, then the predecessor's suite, up to MaxSuite.
+// registered. The successor must inherit every scenario that confirmed a
+// finding on the predecessor: if its suite has no room for all of them, the
+// link is refused (ERR_SUITE_FULL), so a successor can't dodge its
+// predecessor's findings by filling its suite first. The predecessor's other
+// suite scenarios follow while room remains.
 func ConfirmSuccessor(cur realm, prevPath, nextPath string) {
 	p := mustRealm(prevPath)
 	mustAdmin(cur, p)
@@ -102,15 +105,30 @@ func ConfirmSuccessor(cur realm, prevPath, nextPath string) {
 		fail(ErrSuccessorSuperseded, nextPath)
 	}
 
-	added := 0
-	for _, line := range p.findings {
-		f := decodeFinding(p.Path, line)
-		if text, ok := scenarioOfRun(p, f.RunID); ok && addInherited(n, SuiteEntry{Hash: f.Scenario, Class: suiteClass(p, f.Scenario), Text: text}) {
-			added++
+	var must []SuiteEntry
+	for i := 0; i < p.findings.size(); i++ {
+		f := decodeFinding(p.Path, p.findings.at(i))
+		text, ok := scenarioOfRun(p, f.RunID)
+		if !ok || inSuite(n, f.Scenario) || hasEntry(must, f.Scenario) {
+			continue
 		}
+		e, ok := checkedEntry(SuiteEntry{Hash: f.Scenario, Class: suiteClass(p, f.Scenario), Text: text})
+		if !ok {
+			fail(ErrScenarioParse, "finding "+f.ID+" has a scenario that no longer parses")
+		}
+		must = append(must, e)
+	}
+	if len(n.Suite)+len(must) > MaxSuite {
+		fail(ErrSuiteFull, nextPath+" needs room for "+plural(len(must), "finding scenario")+
+			" from "+prevPath+" but has "+strconv.Itoa(MaxSuite-len(n.Suite))+" free")
+	}
+	added := 0
+	for _, e := range must {
+		n.Suite = append(n.Suite, e)
+		added++
 	}
 	for _, e := range p.Suite {
-		if addInherited(n, e) {
+		if ce, ok := checkedEntry(e); ok && addInherited(n, ce) {
 			added++
 		}
 	}
@@ -121,6 +139,26 @@ func ConfirmSuccessor(cur realm, prevPath, nextPath string) {
 	appendRecord(p, KindSuccessor, nextPath, activeVersion(p))
 	appendRecord(n, KindSuccessor, prevPath+" (inherited "+strconv.Itoa(added)+" scenarios)", activeVersion(n))
 	chain.Emit("SuccessorLinked", "prev", prevPath, "next", nextPath, "inherited", strconv.Itoa(added))
+}
+
+// checkedEntry re-canonicalises an inherited scenario: it must parse and
+// hash to its recorded hash, or it is not inherited.
+func checkedEntry(e SuiteEntry) (SuiteEntry, bool) {
+	canon, _, err := spec.Canonical(e.Text)
+	if err != nil || ScenarioHash(canon) != e.Hash {
+		return SuiteEntry{}, false
+	}
+	e.Text = canon
+	return e, true
+}
+
+func hasEntry(list []SuiteEntry, hash string) bool {
+	for _, e := range list {
+		if e.Hash == hash {
+			return true
+		}
+	}
+	return false
 }
 
 func addInherited(r *Realm, e SuiteEntry) bool {
