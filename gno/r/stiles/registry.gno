@@ -27,10 +27,10 @@ func Register(cur realm, admin address, engine, harness string, f spec.Factory,
 		fail(ErrDuplicate, path)
 	}
 	if !isPurePath(engine) {
-		fail(ErrBadPath, "engine must be a /p/ path")
+		fail(ErrBadPath, "engine must be a gno.land/p/ package path")
 	}
 	if !isPurePath(harness) {
-		fail(ErrBadPath, "harness must be a /p/ path")
+		fail(ErrBadPath, "harness must be a gno.land/p/ package path")
 	}
 	if !admin.IsValid() {
 		fail(ErrBadAdmin, "")
@@ -83,11 +83,15 @@ func Register(cur realm, admin address, engine, harness string, f spec.Factory,
 
 // ConfirmSuccessor links prevPath to nextPath. It must be a direct call by
 // the predecessor's admin, and nextPath must have named prevPath when it
-// registered. The successor must inherit every scenario that confirmed a
-// finding on the predecessor: if its suite has no room for all of them, the
-// link is refused (ERR_SUITE_FULL), so a successor can't dodge its
-// predecessor's findings by filling its suite first. The predecessor's other
-// suite scenarios follow while room remains.
+// registered. The successor inherits one regression scenario for every
+// invariant the predecessor broke: the scenario of that invariant's first
+// finding. A harness has at most spec.MaxInvariants invariants, plus
+// RULES-REPRODUCE, which is at most MaxSuite, so an empty successor suite
+// always has room and nobody can block the link by filing more findings. If the
+// successor's own scenarios leave no room, the link is refused (ERR_SUITE_FULL),
+// so a successor can't dodge its predecessor's findings by filling its suite
+// first: confirm the successor before adding to its suite. The predecessor's
+// other suite scenarios follow while room remains.
 func ConfirmSuccessor(cur realm, prevPath, nextPath string) {
 	p := mustRealm(prevPath)
 	mustAdmin(cur, p)
@@ -106,11 +110,14 @@ func ConfirmSuccessor(cur realm, prevPath, nextPath string) {
 	}
 
 	var must []SuiteEntry
-	for i := 0; i < p.findings.size(); i++ {
-		f := decodeFinding(p.Path, p.findings.at(i))
-		text, ok := scenarioOfRun(p, f.RunID)
-		if !ok || inSuite(n, f.Scenario) || hasEntry(must, f.Scenario) {
+	for _, fi := range p.regress {
+		f := decodeFinding(p.Path, p.findings.at(fi))
+		if inSuite(n, f.Scenario) || hasEntry(must, f.Scenario) {
 			continue
+		}
+		text, ok := scenarioOfRun(p, f.RunID)
+		if !ok {
+			fail(ErrScenarioParse, "finding "+f.ID+" has no stored run")
 		}
 		e, ok := checkedEntry(SuiteEntry{Hash: f.Scenario, Class: suiteClass(p, f.Scenario), Text: text})
 		if !ok {
@@ -119,7 +126,7 @@ func ConfirmSuccessor(cur realm, prevPath, nextPath string) {
 		must = append(must, e)
 	}
 	if len(n.Suite)+len(must) > MaxSuite {
-		fail(ErrSuiteFull, nextPath+" needs room for "+plural(len(must), "finding scenario")+
+		fail(ErrSuiteFull, nextPath+" needs room for "+plural(len(must), "regression scenario")+
 			" from "+prevPath+" but has "+strconv.Itoa(MaxSuite-len(n.Suite))+" free")
 	}
 	added := 0
@@ -193,7 +200,28 @@ func scenarioOfRun(r *Realm, runID string) (string, bool) {
 	return "", false
 }
 
+// isPurePath accepts gno.land/p/<namespace>/<name>[/...] where every segment
+// is 1+ of a-z, 0-9 and _: a plain package path. The declared engine and
+// harness are shown on every page and linked by front ends, so nothing else
+// (markup, newlines, "@", "..", other hosts) gets through.
 func isPurePath(p string) bool {
-	i := strings.Index(p, "/p/")
-	return i > 0 && !strings.Contains(p[:i], "/") && len(p) > i+3 && !strings.ContainsAny(p, " ;|#")
+	const prefix = "gno.land/p/"
+	if len(p) > 200 || !strings.HasPrefix(p, prefix) {
+		return false
+	}
+	segs := strings.Split(p[len(prefix):], "/")
+	if len(segs) < 2 {
+		return false
+	}
+	for _, s := range segs {
+		if s == "" {
+			return false
+		}
+		for _, c := range s {
+			if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_') {
+				return false
+			}
+		}
+	}
+	return true
 }

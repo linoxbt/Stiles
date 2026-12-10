@@ -7,8 +7,9 @@ export const dynamic = "force-dynamic";
 
 export default async function Records() {
   let list: RealmListItem[] = [];
+  let realmTotal = 0;
   let error = "";
-  try { list = await realms(); } catch (e) { error = messageOf(e); }
+  try { const page = await realms(); list = page.realms; realmTotal = page.total; } catch (e) { error = messageOf(e); }
   // Each realm reports its newest 10 records; merge and keep the newest 40.
   const latest = list
     .flatMap((s) => s.records.map((r) => ({ r, realm: s.path })))
@@ -25,7 +26,7 @@ export default async function Records() {
             Every registration, rule change, run, finding and successor link, newest first. Each realm&apos;s records form an
             append-only chain: every record carries the hash of the one before it.
           </p>
-          <p className="small muted">{total} records across {list.length} realms. Showing the newest {latest.length}; each realm&apos;s timeline has all of them. <a className="link-accent" href={gnowebUrl(config.stiles)}>Same records on gnoweb ↗</a></p>
+          <p className="small muted">{total} records across {list.length} realms{realmTotal > list.length ? ` (the first ${list.length} of ${realmTotal})` : ""}. Showing the newest {latest.length}; each realm&apos;s timeline has all of them. <a className="link-accent" href={gnowebUrl(config.stiles)}>Same records on gnoweb ↗</a></p>
         </div>
       </div>
       <section className="section">

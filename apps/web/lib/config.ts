@@ -1,3 +1,5 @@
+import { PKG_RE } from "./ids";
+
 // Every address the app uses comes from the environment (see .env.example).
 // next.config.mjs refuses a production build without NEXT_PUBLIC_STILES, so a
 // deploy can never silently read the dev namespace below.
@@ -8,8 +10,11 @@ export const config = {
   stiles: process.env.NEXT_PUBLIC_STILES ?? "gno.land/r/stilesdev/stiles",
 };
 
-/** gnoweb URL for a package path plus an optional Render argument. */
+/** gnoweb URL for a package path plus an optional Render argument. Anything
+ *  that is not a plain gno.land package path links to gnoweb's home instead:
+ *  declared paths come from realms, and must never steer a link off-site. */
 export function gnowebUrl(pkgPath: string, page = ""): string {
+  if (!PKG_RE.test(pkgPath)) return config.gnoweb;
   const p = pkgPath.replace(/^gno\.land/, "");
   return config.gnoweb + p + (page ? ":" + page : "");
 }

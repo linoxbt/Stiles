@@ -58,12 +58,23 @@ is why the live audit only proves consistency with what the realm reports.
 
 - Registration only by the realm itself; users are refused [`TestRegisterRejectsUser`].
 - Successor links need the predecessor admin's direct confirmation, so they can't be claimed or
-  blocked by another realm [`TestSuccessorLink`]. A link that would drop a finding scenario
-  (successor suite too full) is refused with `ERR_SUITE_FULL` [`TestInheritanceNeedsRoom`].
+  blocked by another realm [`TestSuccessorLink`]. The successor inherits one regression
+  scenario per broken invariant (the scenario of its first finding). A harness has at most 9
+  invariants, plus RULES-REPRODUCE, so the regressions always fit an empty suite (10): filing
+  more findings can't block the link [`TestSuccessorCannotBeBlockedByFindings`,
+  `TestRegressionsFitAnEmptySuite`]. A link that would drop a regression because the
+  successor's own scenarios fill its suite is refused with `ERR_SUITE_FULL`
+  [`TestInheritanceNeedsRoom`]; confirm a successor before adding to its suite.
+- Declared engine and harness paths must be plain `gno.land/p/<ns>/<name>` paths (a-z, 0-9,
+  `_`), so they can't carry markup, newlines or another host into pages and links
+  [`TestRegisterGuards`]. The web app links only such paths.
+- Reads stay bounded: `RealmsJSON(from, limit)` pages at 50 realms, realm pages and
+  `SummaryJSON` show the newest 50 findings with the total [`TestReadsAreBounded`].
 - Scenario args may use only `A-Z a-z 0-9 _ . : -`, `wait` never takes an actor, and every
   accepted scenario re-encodes to itself, so stored text can't carry markup, shell quotes or
   a second meaning [`TestParseErrors`, `TestCanonicalRoundTrip`].
-- Pages never echo a raw URL path; table cells escape markdown; the reproduce command is only
+- Pages never echo a raw URL path; free-text table cells escape markdown, and the only other
+  strings rendered are validated (paths, IDs, invariant IDs, canonical scenarios); the reproduce command is only
   printed when every character is shell- and Gno-string-safe [`TestRenderEscaping`].
 - Run and finding IDs have exactly one spelling (`run-12`, never `run-012`) [`TestStrictIDs`].
 - The live audit checks each record's rule version against the version active at its height

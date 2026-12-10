@@ -72,9 +72,18 @@ func TestRegisterGuards(cur realm, t *testing.T) {
 		delay                                  int64
 		a                                      address
 	}{
-		{"empty engine", ErrBadPath + ": engine must be a /p/ path", "", harnessV1, rulesV1, nopFactory, nopLedger, 20, admin},
-		{"realm engine", ErrBadPath + ": engine must be a /p/ path", "gno.land/r/demo/x", harnessV1, rulesV1, nopFactory, nopLedger, 20, admin},
-		{"empty harness", ErrBadPath + ": harness must be a /p/ path", engineV1, "", rulesV1, nopFactory, nopLedger, 20, admin},
+		{"empty engine", ErrBadPath + ": engine must be a gno.land/p/ package path", "", harnessV1, rulesV1, nopFactory, nopLedger, 20, admin},
+		{"realm engine", ErrBadPath + ": engine must be a gno.land/p/ package path", "gno.land/r/demo/x", harnessV1, rulesV1, nopFactory, nopLedger, 20, admin},
+		{"empty harness", ErrBadPath + ": harness must be a gno.land/p/ package path", engineV1, "", rulesV1, nopFactory, nopLedger, 20, admin},
+		{"newline engine", ErrBadPath + ": engine must be a gno.land/p/ package path", "gno.land/p/x/e\nstatus:VERIFIED", harnessV1, rulesV1, nopFactory, nopLedger, 20, admin},
+		{"markup engine", ErrBadPath + ": engine must be a gno.land/p/ package path", "gno.land/p/x/**e**", harnessV1, rulesV1, nopFactory, nopLedger, 20, admin},
+		{"userinfo engine", ErrBadPath + ": engine must be a gno.land/p/ package path", "@evil.example/p/x", harnessV1, rulesV1, nopFactory, nopLedger, 20, admin},
+		{"dot-host engine", ErrBadPath + ": engine must be a gno.land/p/ package path", ".evil.example/p/x", harnessV1, rulesV1, nopFactory, nopLedger, 20, admin},
+		{"other host engine", ErrBadPath + ": engine must be a gno.land/p/ package path", "evil.example/p/x/e", harnessV1, rulesV1, nopFactory, nopLedger, 20, admin},
+		{"dotdot engine", ErrBadPath + ": engine must be a gno.land/p/ package path", "gno.land/p/x/../e", harnessV1, rulesV1, nopFactory, nopLedger, 20, admin},
+		{"uppercase engine", ErrBadPath + ": engine must be a gno.land/p/ package path", "gno.land/p/X/e", harnessV1, rulesV1, nopFactory, nopLedger, 20, admin},
+		{"namespace only", ErrBadPath + ": engine must be a gno.land/p/ package path", "gno.land/p/x", harnessV1, rulesV1, nopFactory, nopLedger, 20, admin},
+		{"markup harness", ErrBadPath + ": harness must be a gno.land/p/ package path", engineV1, "gno.land/p/x/h)[x](https://evil.example", rulesV1, nopFactory, nopLedger, 20, admin},
 		{"bad admin", ErrBadAdmin, engineV1, harnessV1, rulesV1, nopFactory, nopLedger, 20, address("nope")},
 		{"nil factory", ErrNilFactory, engineV1, harnessV1, rulesV1, nil, nopLedger, 20, admin},
 		{"nil ledger", ErrNilLedger, engineV1, harnessV1, rulesV1, nopFactory, nil, 20, admin},

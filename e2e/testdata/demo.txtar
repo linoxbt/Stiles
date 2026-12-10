@@ -211,7 +211,8 @@ gnokey query vm/qrender --data 'gno.land/r/stilesdev/tavernvault:'
 stdout 'gno.land/r/stilesdev/tavernpoints/v2'
 
 # The web app's reads: one query per list page, promises apart from the summary.
-gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.RealmsJSON()'
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.RealmsJSON(0, 50)'
+stdout '\{\\"total\\":2,\\"from\\":0,'
 stdout 'tavernpoints/v2\\",\\"status\\":\\"VERIFIED'
 
 gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.PromisesJSON(`gno.land/r/stilesdev/tavernpoints/v2`)'

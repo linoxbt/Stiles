@@ -6,10 +6,15 @@ import RunBars from "@/components/RunBars";
 
 export const dynamic = "force-dynamic";
 
-export default async function Realms() {
+const PAGE = 50;
+
+export default async function Realms({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
+  const f = Number((await searchParams).from);
+  const from = Number.isInteger(f) && f > 0 ? f : 0;
   let list: RealmListItem[] = [];
+  let total = 0;
   let error = "";
-  try { list = await realms(); } catch (e) { error = messageOf(e); }
+  try { const page = await realms(from, PAGE); list = page.realms; total = page.total; } catch (e) { error = messageOf(e); }
   const counts = (st: string) => list.filter((s) => s.status === st).length;
   return (
     <main>
@@ -24,6 +29,7 @@ export default async function Realms() {
             <span className="tag warn">{counts("OUTDATED")} outdated</span>
             <span className="tag super">{counts("SUPERSEDED")} superseded</span>
             <span className="tag">{counts("UNTESTED") + counts("REGISTERED")} not yet verified</span>
+            {total > list.length && <span className="small muted">on this page of {total}</span>}
           </div>
         </div>
       </div>
@@ -53,6 +59,15 @@ export default async function Realms() {
             </div>
           )}
         </div>
+      {total > PAGE && (
+          <div className="wrap row" style={{ justifyContent: "space-between", marginTop: 16 }}>
+            <span className="small muted">Realms {from + 1}–{from + list.length} of {total}, in path order</span>
+            <span className="row" style={{ gap: 12 }}>
+              {from > 0 && <Link className="link-accent small" href={"/realms?from=" + Math.max(0, from - PAGE)}>← Previous</Link>}
+              {from + list.length < total && <Link className="link-accent small" href={"/realms?from=" + (from + PAGE)}>Next →</Link>}
+            </span>
+          </div>
+        )}
       </section>
     </main>
   );

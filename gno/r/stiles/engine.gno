@@ -160,6 +160,10 @@ func confirmFinding(r *Realm, run *RunRecord, inv string, sev spec.Severity) {
 	}
 	r.findings.add(encodeFinding(f))
 	r.dedupe.Set(key, true)
+	if !r.dedupe.Has("i|" + inv) { // the first finding for this invariant is its regression
+		r.dedupe.Set("i|"+inv, true)
+		r.regress = append(r.regress, r.findings.size()-1)
+	}
 	r.sevCount[int(sev)]++
 	appendRecord(r, KindFinding, f.ID+" "+inv+" "+sev.String(), run.RuleVersion)
 	chain.Emit("FindingConfirmed", "path", r.Path, "finding", f.ID, "invariant", inv,

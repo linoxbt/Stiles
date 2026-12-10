@@ -156,12 +156,12 @@ function Overview({ s, path, x }: { s: Summary; path: string; x: Extra }) {
   const suite = s.suite ?? [];
   const passed = suite.filter((e) => e.verdict === "PASS").length;
   const ran = suite.filter((e) => e.verdict).length;
-  const high = (s.findings ?? []).filter((f) => f.severity === "High" || f.severity === "Critical").length;
+  const high = s.high ?? (s.findings ?? []).filter((f) => f.severity === "High" || f.severity === "Critical").length;
   const cards: { page: Page; label: string; num: string; text: string }[] = [
     { page: "rules", label: "Rules", num: "v" + s.activeVersion, text: s.pending ? `v${s.pending.version} pending, activates at block ${s.pending.activateAt}` : `${(s.versions ?? []).length} version${(s.versions ?? []).length === 1 ? "" : "s"} on record` },
     { page: "promises", label: "Promises", num: promiseError(x) ? "?" : String(promiseList(x).length), text: promiseError(x) ? "the harness could not list them" : "invariants checked after every step" },
     { page: "tests", label: "Suite", num: ran ? `${passed}/${suite.length}` : String(suite.length), text: ran ? `passing under rules v${s.activeVersion}` : "scenarios, not run under the active rules" },
-    { page: "findings", label: "Findings", num: String((s.findings ?? []).length), text: high ? `${high} High or Critical, permanent` : "no promise broken" },
+    { page: "findings", label: "Findings", num: String(s.findingCount ?? (s.findings ?? []).length), text: high ? `${high} High or Critical, permanent` : "no promise broken" },
     { page: "runs", label: "Runs", num: String(s.runCount ?? (s.runs ?? []).length), text: "executed on-chain on fresh sandboxes" },
     { page: "audit", label: "Live audit", num: "Replay", text: "check production against the published rules, free" },
   ];
@@ -291,6 +291,9 @@ function Findings({ s }: { s: Summary }) {
   return (
     <div>
       <p className="lead" style={{ marginTop: 0 }}>{list.length === 0 ? "No promise broken yet." : "Promises the chain saw broken. Findings never close: the engine is immutable, so only a successor can fix it."}</p>
+      {(s.findingCount ?? 0) > list.length && (
+        <p className="small muted">Showing the newest {list.length} of {s.findingCount}, oldest first; every finding has its own page and its record in the timeline.</p>
+      )}
       {list.length > 0 && (
         <div className="card rows" style={{ marginTop: 16 }}>
           {list.map((f) => (

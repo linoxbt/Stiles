@@ -34,7 +34,8 @@ type Realm struct {
 	records  lines    // encodeRecord lines, seq = index+1
 	runs     lines    // encodeRun: header line, newline, trace
 	findings lines    // encodeFinding lines, in confirmation order
-	dedupe   avl.Tree // "r|scenarioHash|ruleVersion" -> run index; "f|invariant|scenarioHash" -> true
+	regress  []int    // index of the first finding for each broken invariant, in order (at most MaxSuite)
+	dedupe   avl.Tree // "r|scenarioHash|ruleVersion" -> run index; "f|invariant|scenarioHash", "i|invariant" -> true
 	sevCount [5]int   // findings per severity, Info..Critical
 }
 

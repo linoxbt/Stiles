@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds a deployable copy of the Stiles packages under build/ with the real
-# namespace, then adds them to a chain in dependency order. Safe to re-run:
-# a package already on chain is skipped.
+# namespace, then adds them to a chain in dependency order. Safe to re-run
+# after a partial deploy: a package already on chain is skipped. Published
+# packages can't change, so changed code needs a new namespace.
 #
 #   NS       namespace replacing the placeholder "stilesdev" (required; on Onyx,
 #            your address namespace, e.g. g1abc...xyz)
@@ -13,6 +14,9 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 . "$here/scripts/lib.sh"
 : "${NS:?set NS to the deployment namespace}"
+if ! [[ "$NS" =~ ^[a-z0-9_]{1,64}$ ]]; then
+  echo "NS must be 1-64 of a-z, 0-9 and _ (a gno namespace), got: $NS" >&2; exit 1
+fi
 MAX_DEPOSIT="${MAX_DEPOSIT:-50000000ugnot}"
 build="$here/build/$NS"
 
@@ -36,7 +40,7 @@ order=(
 for entry in "${order[@]}"; do
   read -r dir path <<<"$entry"
   if [ "${GO:-0}" = 1 ] && query vm/qfile "$path" | grep -q 'gnomod.toml'; then
-    echo "# $path is already on chain; skipping"
+    echo "# $path is already on chain; skipping (not compared with this checkout: deploy changed code under a new NS)"
     continue
   fi
   tx 400000000 addpkg -pkgdir "$build/$dir" -pkgpath "$path" -max-deposit "$MAX_DEPOSIT"

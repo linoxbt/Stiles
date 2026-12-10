@@ -2,7 +2,7 @@
 import { config } from "./config";
 import { gnoString, parseString } from "./qeval";
 import { readableError } from "./errors";
-import type { FindingView, Promises, RealmListItem, RecordPage, RunView, Summary } from "./types";
+import type { FindingView, Promises, RealmPage, RecordPage, RunView, Summary } from "./types";
 
 export class ChainError extends Error {}
 
@@ -74,7 +74,8 @@ async function json<T>(expr: string): Promise<T> {
 }
 
 /** Every registered realm with its recent runs and records, in one query. */
-export const realms = () => json<RealmListItem[]>("RealmsJSON()");
+/** One page of registered realms in path order (the chain caps a page at 50). */
+export const realms = (from = 0, limit = 50) => json<RealmPage>(`RealmsJSON(${Math.max(0, Math.trunc(from))}, ${Math.min(50, Math.max(1, Math.trunc(limit)))})`);
 /** A realm's record; never runs the realm's own code. */
 export const summary = (path: string) => json<Summary>("SummaryJSON(" + gnoString(path) + ")");
 /** The harness's promises under the active rules (runs harness code). */

@@ -50,10 +50,59 @@ func TestInheritanceNeedsRoom(cur realm, t *testing.T) {
 		AddToSuite(cross(cur), v2, "alice checkin; wait "+strconv.Itoa(i), "normal")
 	}
 	testing.SetRealm(testing.NewUserRealm(admin))
-	uassert.AbortsWithMessage(t, cur, ErrSuiteFull+": "+v2+" needs room for 1 finding scenario from "+v1+" but has 0 free",
+	uassert.AbortsWithMessage(t, cur, ErrSuiteFull+": "+v2+" needs room for 1 regression scenario from "+v1+" but has 0 free",
 		func() { ConfirmSuccessor(cross(cur), v1, v2) })
 	uassert.Equal(t, "", SuccessorOf(v1))
 	uassert.Equal(t, StatusViolationConfirmed, StatusOf(v1))
+}
+
+// Anyone can file findings, so the successor inherits one regression per
+// broken invariant, not one per finding: eleven distinct violating runs by a
+// stranger must not block the link (the review's grief case).
+func TestSuccessorCannotBeBlockedByFindings(cur realm, t *testing.T) {
+	v1 := "gno.land/r/test/h/grief/v1"
+	v2 := "gno.land/r/test/h/grief/v2"
+	registerV1(cur, v1)
+	for i := 1; i <= MaxSuite+1; i++ {
+		q := "q" + strconv.Itoa(i)
+		testing.SetRealm(testing.NewUserRealm(stranger))
+		Run(cross(cur), v1, "attacker quest "+q+"; attacker quest "+q) // replays a nonce: a new finding each time
+	}
+	uassert.True(t, len(FindingIDs(v1)) > MaxSuite)
+	register(cur, v2, v1)
+	testing.SetRealm(testing.NewUserRealm(admin))
+	ConfirmSuccessor(cross(cur), v1, v2)
+	uassert.Equal(t, v2, SuccessorOf(v1))
+	uassert.Equal(t, StatusSuperseded, StatusOf(v1))
+	n := mustRealm(v2)
+	uassert.Equal(t, len(mustRealm(v1).regress), len(n.Suite)-countOwn(n, mustRealm(v1)))
+	for _, fi := range mustRealm(v1).regress { // every broken invariant has its regression in v2's suite
+		f := decodeFinding(v1, mustRealm(v1).findings.at(fi))
+		uassert.True(t, inSuite(n, f.Scenario), f.Invariant+" has no regression")
+	}
+}
+
+// countOwn counts n's suite entries that came from p's suite, not its findings.
+func countOwn(n, p *Realm) int {
+	c := 0
+	for _, e := range n.Suite {
+		isRegression := false
+		for _, fi := range p.regress {
+			if decodeFinding(p.Path, p.findings.at(fi)).Scenario == e.Hash {
+				isRegression = true
+			}
+		}
+		if !isRegression {
+			c++
+		}
+	}
+	return c
+}
+
+// Every invariant a harness may declare, plus RULES-REPRODUCE, fits in an
+// empty suite as one regression each.
+func TestRegressionsFitAnEmptySuite(t *testing.T) {
+	uassert.True(t, spec.MaxInvariants+1 <= MaxSuite)
 }
 
 var auditLog []rules.ActionRecord
@@ -143,7 +192,33 @@ func TestPagedReads(cur realm, t *testing.T) {
 		uassert.True(t, strings.Contains(p, `"id":"`+id+`"`), id)
 	}
 	uassert.True(t, strings.HasSuffix(p, `"error":""}`), p)
-	uassert.True(t, strings.Contains(RealmsJSON(), `"path":"`+path+`","status":"UNTESTED"`))
+	uassert.True(t, strings.Contains(RealmsJSON(0, 50), `"path":"`+path+`","status":"UNTESTED"`))
+}
+
+// Reads stay bounded however many realms or findings anyone files.
+func TestReadsAreBounded(cur realm, t *testing.T) {
+	for i := 1; i <= 3; i++ {
+		registerV1(cur, "gno.land/r/test/h/bounded/r"+strconv.Itoa(i))
+	}
+	total := realms.Size()
+	uassert.True(t, total >= 3)
+	one := RealmsJSON(1, 1)
+	uassert.Equal(t, 1, strings.Count(one, `"scope":`))
+	uassert.True(t, strings.HasPrefix(one, `{"total":`+strconv.Itoa(total)+`,"from":1,"realms":[`))
+	uassert.Equal(t, strings.Count(RealmsJSON(0, 1000), `"scope":`), strings.Count(RealmsJSON(0, MaxRealmsPage), `"scope":`))
+
+	v1 := "gno.land/r/test/h/bounded/r1"
+	for i := 1; i <= MaxFindingsShown+1; i++ {
+		q := "q" + strconv.Itoa(i)
+		testing.SetRealm(testing.NewUserRealm(stranger))
+		Run(cross(cur), v1, "attacker quest "+q+"; attacker quest "+q)
+	}
+	n := len(FindingIDs(v1))
+	uassert.True(t, n > MaxFindingsShown)
+	sum := SummaryJSON(v1)
+	uassert.True(t, strings.Contains(sum, `"findingCount":`+strconv.Itoa(n)), "findingCount")
+	uassert.Equal(t, MaxFindingsShown, strings.Count(sum, `"invariant":`))
+	uassert.True(t, strings.Contains(Render("realm/"+v1), "The newest "+strconv.Itoa(MaxFindingsShown)+" of "+strconv.Itoa(n)))
 }
 
 // lines keeps every entry in order across chunk boundaries.

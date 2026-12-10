@@ -40,8 +40,8 @@ func (c *counter) Apply(actor address, op string, args []string, height int64) e
 	case "loud":
 		return errors.New(strings.Repeat("x", 500))
 	case "forge":
-		// Harness code runs under Stiles' authority, so this event is
-		// attributed to r/stiles. Events are hints; reads are the truth.
+		// The event is attributed to this harness package, not r/stiles
+		// (z5_forged_event_filetest). Events are hints; reads are the truth.
 		chain.Emit("FindingConfirmed", "finding", "fnd-forged", "invariant", "INV-FAKE")
 		return nil
 	}

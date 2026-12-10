@@ -11,8 +11,15 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 v1="gno.land/r/$NS/tavernpoints/v1"
 st="gno.land/r/$NS/stiles"
 
+# Reads decide what to skip, so a failed read stops the script rather than
+# resending a call that would panic (Onyx's RPC sometimes refuses; re-run it).
+must_read() {
+  local out; out="$(query vm/qeval "$1")"
+  if [ -z "$out" ]; then echo "could not read $1 from $REMOTE; nothing sent, re-run" >&2; exit 1; fi
+  printf '%s' "$out"
+}
 status=""
-[ "${GO:-0}" = 1 ] && status="$(query vm/qeval "$st.StatusOf(\"$v1\")")"
+[ "${GO:-0}" = 1 ] && status="$(must_read "$st.StatusOf(\"$v1\")")"
 if [ -n "$status" ] && ! grep -q UNREGISTERED <<<"$status"; then
   echo "# $v1 is already registered; skipping registration"
 else
@@ -20,7 +27,7 @@ else
 fi
 
 suite=""
-[ "${GO:-0}" = 1 ] && suite="$(query vm/qeval "$st.SuiteText(\"$v1\")")"
+[ "${GO:-0}" = 1 ] && suite="$(must_read "$st.SuiteText(\"$v1\")")"
 while IFS='|' read -r class text; do
   if [ -n "$suite" ] && grep -qF "$text" <<<"$suite"; then
     echo "# already in the suite: $text"

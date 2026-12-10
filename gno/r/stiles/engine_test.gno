@@ -3,6 +3,7 @@ package stiles
 import (
 	"chain"
 	"chain/banker"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -262,7 +263,7 @@ func TestBrokenHarnesses(cur realm, t *testing.T) {
 	}{
 		{"gno.land/r/test/p2/nil", testharness.Nil, ErrHarness + ": factory returned nil"},
 		{"gno.land/r/test/p2/panicf", testharness.PanicFactory, ErrHarness + ": factory: PANIC: factory blew up"},
-		{"gno.land/r/test/p2/many", testharness.TooManyInvariants, ErrHarness + ": more than 12 invariants"},
+		{"gno.land/r/test/p2/many", testharness.TooManyInvariants, ErrHarness + ": more than " + strconv.Itoa(spec.MaxInvariants) + " invariants"},
 		{"gno.land/r/test/p2/dup", testharness.DuplicateIDs, ErrHarness + ": invariant IDs must be unique, 1-16 of A-Z, 0-9 or '-'"},
 	}
 	for _, c := range cases {

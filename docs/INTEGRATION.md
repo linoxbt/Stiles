@@ -16,7 +16,7 @@ if !stiles.IsVerified(target) {
 Other reads, all free and non-crossing: `StatusOf`, `Flags` (e.g. `RULE_CHANGE_PENDING`),
 `ScopeSentence`, `OpenFindings(path, spec.High)`, `ActiveRules`, `ActiveVersion`,
 `PendingRules`, `Latest`, `RecordsText`, `RunTrace`, `RunSummary`, `FindingText`,
-`AuditLive`, and `RealmsJSON` / `SummaryJSON` / `RunJSON` for front ends.
+`AuditLive`, and `RealmsJSON(from, limit)` (pages of up to 50) / `SummaryJSON` / `RunJSON` for front ends.
 
 Statuses: UNREGISTERED, REGISTERED, UNTESTED, **VERIFIED**, OUTDATED, VIOLATION_CONFIRMED,
 SUPERSEDED. Only VERIFIED makes `IsVerified` true. To refuse realms mid rule change, also
@@ -53,7 +53,10 @@ Then, as the admin: `AddToSuite(path, scenario, class)` for each scenario, and a
 - Never import a realm, hold a realm value or use a banker.
 - Return errors rather than panic (a panic is recovered and recorded, but errors read better).
 - Be deterministic: no map iteration order, no chain height except the `height` argument.
-- At most 12 invariants, unique IDs. `RULES-REPRODUCE` is added by Stiles.
+- At most 9 invariants, unique IDs. `RULES-REPRODUCE` is added by Stiles.
+- Keep per-action work bounded. The demo engine scores against its whole action log, so its
+  gas grows with every action (fine for a demo); a production engine should index what it
+  checks (per-actor state, used nonces) instead of scanning history.
 
 ## Rules text
 
@@ -71,6 +74,10 @@ Steps separated by `;`. Each is `actor op args…` or `wait N`. Actors: `admin`,
 ## Fixing a confirmed bug
 
 Engines are immutable, so a finding is permanent. Deploy v2 and register it with `prev = v1`
-(same admin); then v1's admin calls `ConfirmSuccessor(v1, v2)` directly. v2 inherits every
-scenario that confirmed a finding on v1, then v1's suite; v1 shows SUPERSEDED with
-`VIOLATION_HISTORY`.
+(same admin); then v1's admin calls `ConfirmSuccessor(v1, v2)` directly, before adding to v2's
+suite. v2 inherits one regression scenario per invariant v1 broke (the scenario of its first
+finding), then v1's suite while room remains; v1 shows SUPERSEDED with `VIOLATION_HISTORY`.
+
+The link is the admin's choice: a v2 that never names v1, or is never confirmed, is judged on
+its own suite and does not inherit v1's findings. Consumers who care should check a realm's
+`prev` (in `SummaryJSON`) and whether its predecessor shows SUPERSEDED.

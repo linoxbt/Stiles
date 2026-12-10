@@ -21,7 +21,7 @@ import (
 const (
 	MaxSteps      = 32
 	MaxArgs       = 4
-	MaxInvariants = 12
+	MaxInvariants = 9 // plus RULES-REPRODUCE: at most 10 regressions, which fit an empty suite
 	MaxTextBytes  = 2000
 	MaxOpLen      = 16
 	MaxArgLen     = 64

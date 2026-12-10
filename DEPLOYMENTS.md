@@ -46,7 +46,7 @@ From `scripts/e2e.sh`, after the audit fixes:
 | `AddToSuite` | 11.9–14.4M | ~1 KB |
 | `Run` (S5, two findings) | 29.7M | 10.4 KB |
 | `RunSuite` (v1, 6 scenarios, fails 2) | 60.8M | 18.3 KB |
-| `ConfirmSuccessor` (inherits 6 scenarios) | 60.4M | 4.9 KB |
+| `ConfirmSuccessor` (2 regressions + 4 suite scenarios) | 51.1M | 4.9 KB |
 | `ProposeRules` | 12.6M | 2.8 KB |
 | `RunSuite` (v2, 6/6) | 59.3M | 19.1 KB |
 | `Enroll` (vault) | 7.6M | 0.4 KB |

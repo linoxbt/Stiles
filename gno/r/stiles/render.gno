@@ -90,13 +90,16 @@ func renderHome() string {
 		return b.String()
 	}
 	b.WriteString("| Realm | Status | Rules | Suite | Findings |\n|---|---|---|---|---|\n")
-	realms.Iterate("", "", func(path string, v any) bool {
+	realms.IterateByOffset(0, MaxRealmsPage, func(path string, v any) bool {
 		r := v.(*Realm)
 		b.WriteString("| " + link(path, "realm/"+path) + " | **" + computeStatus(r) + "** | v" +
 			strconv.Itoa(activeVersion(r)) + " | " + strconv.Itoa(len(r.Suite)) + " scenarios | " +
 			strconv.Itoa(r.findings.size()) + " |\n")
 		return false
 	})
+	if n := realms.Size(); n > MaxRealmsPage {
+		b.WriteString("\n" + plural(n-MaxRealmsPage, "more realm") + " not listed here; read them all with `RealmsJSON(from, limit)`.\n")
+	}
 	return b.String()
 }
 
@@ -187,8 +190,11 @@ func renderRealm(path string) string {
 	if r.findings.size() == 0 {
 		b.WriteString("None confirmed.\n")
 	} else {
+		if r.findings.size() > MaxFindingsShown {
+			b.WriteString("The newest " + strconv.Itoa(MaxFindingsShown) + " of " + strconv.Itoa(r.findings.size()) + "; `FindingIDs` lists them all.\n\n")
+		}
 		b.WriteString("| Finding | Invariant | Severity | Run | Rules |\n|---|---|---|---|---|\n")
-		for i := 0; i < r.findings.size(); i++ {
+		for i := firstShown(r.findings.size(), MaxFindingsShown); i < r.findings.size(); i++ {
 			f := decodeFinding(path, r.findings.at(i))
 			b.WriteString("| " + link(f.ID, "finding/"+f.ID) + " | " + f.Invariant + " | " + f.Severity.String() +
 				" | " + link(f.RunID, "run/"+f.RunID) + " | v" + strconv.Itoa(f.RuleVersion) + " |\n")

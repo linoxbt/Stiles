@@ -15,11 +15,11 @@ export default async function Verify({ searchParams }: { searchParams: Promise<{
     realms(),
     path && PATH_RE.test(path) ? summary(path) : Promise.reject(null),
   ]);
-  if (list.status === "fulfilled") known = list.value.map((r) => r.path);
+  if (list.status === "fulfilled") known = list.value.realms.map((r) => r.path);
   if (path && !PATH_RE.test(path)) error = "That is not a package path: use letters, digits and _ . / - only.";
   else if (path && sum.status === "fulfilled") s = sum.value;
   else if (path && sum.status === "rejected") error = messageOf(sum.reason);
-  const high = s?.findings?.filter((f) => f.severity === "High" || f.severity === "Critical").length ?? 0;
+  const high = s?.high ?? s?.findings?.filter((f) => f.severity === "High" || f.severity === "Critical").length ?? 0;
   return (
     <main>
       <div className="page-head">

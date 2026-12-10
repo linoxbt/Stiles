@@ -3,6 +3,8 @@ export type Status =
   | "UNREGISTERED" | "REGISTERED" | "UNTESTED" | "VERIFIED"
   | "OUTDATED" | "VIOLATION_CONFIRMED" | "SUPERSEDED";
 
+export interface RealmPage { total: number; from: number; realms: RealmListItem[] }
+
 export interface RealmListItem {
   path: string; status: Status; scope: string; flags: string[]; rules: number; suite: number; suiteVersion: number;
   findings: number; high: number; latestFinding: FindingItem | null; recordCount: number; runCount: number;
@@ -47,7 +49,9 @@ export interface Summary {
   suiteVersion?: number;
   suite?: SuiteItem[];
   lastPass?: { ruleVersion: number; suiteVersion: number; height: number } | null;
-  findings?: FindingItem[];
+  findings?: FindingItem[];   // the newest 50
+  findingCount?: number;      // all of them
+  high?: number;              // High or Critical findings, all of them
   runCount?: number;
   runs?: RunItem[];
   recordCount?: number;

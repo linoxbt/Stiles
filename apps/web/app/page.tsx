@@ -26,7 +26,7 @@ export default async function Home() {
   // Newest first by block, then by run number, across every realm.
   const runNum = (id: string) => Number(id.slice(4));
   try {
-    list = await realms();
+    list = (await realms()).realms; // the first page: enough to pick a featured run
     const runs = list.flatMap((s) => s.runs).sort((a, b) => b.height - a.height || runNum(b.id) - runNum(a.id));
     const pick = runs.find((r) => r.verdict === "VIOLATION") ?? runs[0];
     if (pick) featured = await run(pick.id);

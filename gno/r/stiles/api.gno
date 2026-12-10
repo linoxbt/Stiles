@@ -12,12 +12,27 @@ import (
 // JSON reads for front ends: one free qeval per page. Hand-built, since the
 // stdlib has no encoder; every string goes through jsonString.
 
-// RealmsJSON lists every registered realm with what list pages show, so a
-// front end needs one query for all of them. It never runs a realm's own
-// code (harness or ledger getter), so one broken realm can't break the list.
-func RealmsJSON() string {
+// MaxRealmsPage and MaxFindingsShown bound what one read returns, so
+// registrations or findings filed by anyone can't push a read past the
+// node's query limits.
+const (
+	MaxRealmsPage    = 50
+	MaxFindingsShown = 50
+)
+
+// RealmsJSON lists registered realms, in path order, from offset `from`, at
+// most `limit` (1..MaxRealmsPage), with what list pages show:
+// {"total":N,"from":F,"realms":[...]}. It never runs a realm's own code
+// (harness or ledger getter), so one broken realm can't break the list.
+func RealmsJSON(from, limit int) string {
+	if from < 0 {
+		from = 0
+	}
+	if limit < 1 || limit > MaxRealmsPage {
+		limit = MaxRealmsPage
+	}
 	var items []string
-	realms.Iterate("", "", func(path string, v any) bool {
+	realms.IterateByOffset(from, limit, func(path string, v any) bool {
 		r := v.(*Realm)
 		items = append(items, obj(
 			"path", jsonString(path),
@@ -37,7 +52,7 @@ func RealmsJSON() string {
 		))
 		return false
 	})
-	return "[" + strings.Join(items, ",") + "]"
+	return obj("total", strconv.Itoa(realms.Size()), "from", strconv.Itoa(from), "realms", "["+strings.Join(items, ",")+"]")
 }
 
 // SummaryJSON is everything a realm page shows except the promises and the
@@ -73,8 +88,8 @@ func SummaryJSON(path string) string {
 			"run", run, "verdict", verdict))
 	}
 
-	var findings []string
-	for i := 0; i < r.findings.size(); i++ {
+	var findings []string // the newest MaxFindingsShown, oldest first; findingCount has the total
+	for i := firstShown(r.findings.size(), MaxFindingsShown); i < r.findings.size(); i++ {
 		findings = append(findings, findingJSON(decodeFinding(path, r.findings.at(i))))
 	}
 
@@ -106,6 +121,8 @@ func SummaryJSON(path string) string {
 		"suite", "["+strings.Join(suite, ",")+"]",
 		"lastPass", lastPass,
 		"findings", "["+strings.Join(findings, ",")+"]",
+		"findingCount", strconv.Itoa(r.findings.size()),
+		"high", strconv.Itoa(countFindings(r, spec.High, spec.Critical)),
 		"runCount", strconv.Itoa(r.runs.size()),
 		"runs", runsJSON(r, 50),
 		"recordCount", strconv.Itoa(r.records.size()),
@@ -289,4 +306,12 @@ func jsonString(s string) string {
 	}
 	b.WriteString("\"")
 	return b.String()
+}
+
+// firstShown is the index of the first of the newest `shown` of n items.
+func firstShown(n, shown int) int {
+	if n > shown {
+		return n - shown
+	}
+	return 0
 }
