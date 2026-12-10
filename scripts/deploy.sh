@@ -1,22 +1,19 @@
 #!/usr/bin/env bash
 # Builds a deployable copy of the Stiles packages under build/ with the real
-# namespace, then adds them to a chain in dependency order.
+# namespace, then adds them to a chain in dependency order. Safe to re-run:
+# a package already on chain is skipped.
 #
 #   NS       namespace replacing the placeholder "stilesdev" (required; on Onyx,
 #            your address namespace, e.g. g1abc...xyz)
-#   KEY      gnokey key name that signs (default: stiles-admin)
-#   REMOTE   RPC (default: https://rpc.onyx.testnets.gno.land:443)
-#   CHAINID  (default: onyx-1)
-#   GO=1     actually broadcast; otherwise only print the commands (dry run)
-#   KEYS_HOME  optional gnokey home with a passwordless key (local testing)
+#   MAX_DEPOSIT  storage deposit cap per package (default 50000000ugnot)
+#   and KEY, REMOTE, CHAINID, GO, KEYS_HOME, PASSWORD_STDIN: see scripts/lib.sh
 #
 # The signing key becomes the admin of both Tavern Points realms.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
+. "$here/scripts/lib.sh"
 : "${NS:?set NS to the deployment namespace}"
-KEY="${KEY:-stiles-admin}"
-REMOTE="${REMOTE:-https://rpc.onyx.testnets.gno.land:443}"
-CHAINID="${CHAINID:-onyx-1}"
+MAX_DEPOSIT="${MAX_DEPOSIT:-50000000ugnot}"
 build="$here/build/$NS"
 
 rm -rf "$build" && mkdir -p "$build"
@@ -38,9 +35,10 @@ order=(
 )
 for entry in "${order[@]}"; do
   read -r dir path <<<"$entry"
-  cmd=(gnokey maketx addpkg -pkgdir "$build/$dir" -pkgpath "$path" -gas-wanted 400000000
-       -gas-fee 10000000ugnot -max-deposit 30000000ugnot -broadcast -chainid "$CHAINID" -remote "$REMOTE" "$KEY")
-  if [ -n "${KEYS_HOME:-}" ]; then cmd=("${cmd[@]:0:${#cmd[@]}-1}" -home "$KEYS_HOME" -insecure-password-stdin "$KEY"); fi
-  if [ "${GO:-0}" = 1 ]; then echo "" | "${cmd[@]}"; else printf '%q ' "${cmd[@]}"; echo; fi
+  if [ "${GO:-0}" = 1 ] && query vm/qfile "$path" | grep -q 'gnomod.toml'; then
+    echo "# $path is already on chain; skipping"
+    continue
+  fi
+  tx 400000000 addpkg -pkgdir "$build/$dir" -pkgpath "$path" -max-deposit "$MAX_DEPOSIT"
 done
 [ "${GO:-0}" = 1 ] || echo "# dry run: set GO=1 to broadcast. Record paths and tx hashes in DEPLOYMENTS.md."

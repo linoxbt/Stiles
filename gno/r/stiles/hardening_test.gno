@@ -90,7 +90,7 @@ func TestAuditLiveChecksVersionsAndCoverage(cur realm, t *testing.T) {
 
 	auditLog = nil
 	for i := 1; i <= MaxAuditRecords+1; i++ {
-		a, _ := spec.ActorAddress([]string{"alice", "bob", "carol", "dave", "attacker"}[i%5])
+		a, _ := spec.ActorAddress(spec.Aliases()[i%5])
 		auditLog = append(auditLog, rules.ActionRecord{Seq: int64(i), Actor: a, Kind: "quest",
 			Nonce: "n" + strconv.Itoa(i), Height: int64(1000 + i), RuleVersion: 1, Points: 50})
 	}

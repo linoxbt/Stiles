@@ -2,7 +2,7 @@
 # Starts a local chain (gnodev) with every Stiles package on 127.0.0.1:26657
 # (gnoweb on :8888). In another terminal, seed it and run the web app:
 #
-#   KEYS_HOME=<keybase with test1> NS=stilesdev KEY=test1 REMOTE=127.0.0.1:26657 CHAINID=dev GO=1 ./scripts/seed.sh
+#   KEYS_HOME=<keybase with test1> PASSWORD_STDIN=1 NS=stilesdev KEY=test1 REMOTE=127.0.0.1:26657 CHAINID=dev GO=1 ./scripts/seed.sh
 #   (cd apps/web && cp .env.example .env.local && npm install && npm run dev)
 #
 # test1 is gnodev's default deploy key (so it is also the Tavern Points admin);
