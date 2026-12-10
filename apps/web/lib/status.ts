@@ -61,7 +61,7 @@ export function describeRecord(r: RecordItem): { tag: string; tone: Tone; title:
     }
     case "FINDING": {
       const [id, inv, sev] = ref.split(" ");
-      return { tag: "Finding", tone: "bad", title: inv + " broken (" + sev + ")", detail: id + ", confirmed under rules v" + r.ruleVersion };
+      return { tag: "Finding", tone: "bad", title: inv + " broken (" + sev + ")", detail: id + ", confirmed under rules v" + r.ruleVersion, href: "/findings/" + id };
     }
     case "SUITE_PASS":
       return { tag: "Suite pass", tone: "ok", title: "Suite " + ref, detail: "Rules v" + r.ruleVersion + ", suite v" + r.suiteVersion };

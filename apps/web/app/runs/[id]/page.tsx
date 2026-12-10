@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { run, ChainError } from "@/lib/gno";
+import { notFound } from "next/navigation";
+import { messageOf, run } from "@/lib/gno";
+import { RUN_RE } from "@/lib/ids";
+import { gnoQuoted, shellQuote } from "@/lib/qeval";
 import { config, gnowebUrl } from "@/lib/config";
 import { parseTrace } from "@/lib/trace";
 import TraceTable from "@/components/TraceTable";
@@ -9,13 +12,18 @@ import { EvidenceCheck } from "@/components/ChainCheck";
 export const dynamic = "force-dynamic";
 
 export default async function RunPage({ params }: { params: Promise<{ id: string }> }) {
-  const id = (await params).id;
+  const id = decodeURIComponent((await params).id);
+  if (!RUN_RE.test(id)) notFound();
   let r;
-  try { r = await run(id); } catch (e) { return <main className="wrap page-head"><p className="error">{(e as ChainError).message}</p></main>; }
-  if (!r) return <main className="wrap page-head"><div className="eyebrow">Run evidence</div><h1 className="title" style={{ marginTop: 10 }}>No run {id}</h1></main>;
+  try { r = await run(id); } catch (e) {
+    return <main className="wrap page-head"><div className="eyebrow">Run evidence</div><h1 className="title" style={{ marginTop: 10 }}>{id}</h1><p className="error" role="alert">{messageOf(e)}</p></main>;
+  }
+  if (!r) notFound();
   const t = parseTrace(r.trace);
   const bad = r.verdict === "VIOLATION";
-  const reproduce = `gnokey query vm/qeval -remote ${config.rpc} \\\n  -data '${config.stiles}.Simulate(\`${r.realm}\`, \`${r.scenario}\`)'`;
+  // Quoted twice: a Gno string inside one shell word, whatever the text holds.
+  const expr = `${config.stiles}.Simulate(${gnoQuoted(r.realm)}, ${gnoQuoted(r.scenario)})`;
+  const reproduce = `gnokey query vm/qeval -remote ${shellQuote(config.rpc)} \\\n  -data ${shellQuote(expr)}`;
   const steps = r.scenario.split(";").map((s) => s.trim());
   return (
     <main>
@@ -27,7 +35,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
             <div className={"banner " + (bad ? "st-bad" : "st-ok")}>
               <span className="dot" />
               <span className="word">{bad ? `${r.invariant} broken at step ${r.firstFailStep + 1}` : "Every promise held"}</span>
-              <code className="small side">{r.verdict}</code>
+              <code className="small banner-side">{r.verdict}</code>
             </div>
             <p className="scope">
               {bad ? <>Failed: <code>{r.failed}</code>. Severity <strong>{r.severity}</strong>. </> : null}
@@ -37,8 +45,8 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
             <div className="card card-pad" style={{ marginTop: 20 }}>
               <dl className="kv">
                 <dt>Realm</dt><dd><Link href={"/r/" + r.realm}><code>{r.realm}</code></Link></dd>
-                <dt>Engine</dt><dd><code>{r.engine}</code></dd>
-                <dt>Harness</dt><dd><code>{r.harness}</code></dd>
+                <dt>Engine</dt><dd><a href={gnowebUrl(r.engine)}><code>{r.engine}</code></a> <span className="muted small">declared</span></dd>
+                <dt>Harness</dt><dd><a href={gnowebUrl(r.harness)}><code>{r.harness}</code></a> <span className="muted small">declared</span></dd>
                 <dt>Rules</dt><dd>v{r.ruleVersion} <code>{t.header.rules?.replace(/^v\d+ /, "")}</code></dd>
                 <dt>Recorded</dt><dd>block {r.height} by <code>{r.runner}</code></dd>
                 <dt>Evidence</dt><dd><code>{r.evidenceHash}</code><br /><EvidenceCheck trace={r.trace} suiteVersion={r.suiteVersion} expected={r.evidenceHash} /></dd>

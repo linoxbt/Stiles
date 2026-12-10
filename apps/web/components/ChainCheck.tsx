@@ -2,14 +2,21 @@
 import { useEffect, useState } from "react";
 import { evidenceHash, verifyChain, type HashedRecord } from "@/lib/hashes";
 
-/** Recomputes the record hash chain in the browser. */
-export function RecordChainCheck({ realm, records, total }: { realm: string; records: HashedRecord[]; total: number }) {
-  const [res, setRes] = useState<string>("checking…");
+/** Recomputes the record hash chain of the records shown, in the browser. */
+export function RecordChainCheck({ realm, records, total, from }: { realm: string; records: HashedRecord[]; total: number; from: number }) {
+  const [res, setRes] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => {
-    verifyChain(realm, records).then((r) =>
-      setRes(r.ok ? `Recomputed in your browser: the newest ${r.checked} of ${total} records hash and link correctly.` : "MISMATCH: " + r.error));
-  }, [realm, records, total]);
-  return <p className={"small mono " + (res.startsWith("MISMATCH") ? "error" : "ok-text")}>{res.startsWith("MISMATCH") ? "✕ " : "✓ "}{res}</p>;
+    if (records.length === 0) { setRes(null); return; }
+    verifyChain(realm, records).then((r) => {
+      const to = from + records.length - 1;
+      const rest = from > 1 ? ` Record ${from} links to record ${from - 1}, which is on the next page.` : " Record 1 starts the chain.";
+      setRes(r.ok
+        ? { ok: true, text: `Recomputed in your browser: records ${from}–${to} of ${total} hash correctly and each links to the one before.${rest}` }
+        : { ok: false, text: "Mismatch: " + r.error });
+    });
+  }, [realm, records, total, from]);
+  if (!res) return records.length ? <p className="small muted">checking…</p> : null;
+  return <p className={"small mono " + (res.ok ? "ok-text" : "error")} role={res.ok ? undefined : "alert"}>{res.ok ? "✓ " : "✕ "}{res.text}</p>;
 }
 
 /** Recomputes a run's evidence hash from its trace. */
@@ -19,5 +26,5 @@ export function EvidenceCheck({ trace, suiteVersion, expected }: { trace: string
   if (ok === null) return <span className="small muted">recomputing…</span>;
   return ok
     ? <span className="small mono ok-text">✓ recomputed from the trace in your browser: matches</span>
-    : <span className="small mono error">✕ recomputed hash does NOT match</span>;
+    : <span className="small mono error" role="alert">✕ recomputed hash does NOT match</span>;
 }

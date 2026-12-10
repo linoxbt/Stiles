@@ -1,52 +1,86 @@
 "use client";
 import { useState } from "react";
-import { config } from "@/lib/config";
-import { callRealm, connectWallet, gnokeyCommand, readWallet, type TxResult } from "@/lib/wallet";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { config, feeFor } from "@/lib/config";
+import { callRealm, connectWallet, gasFor, gnokeyCommand, readWallet, type TxResult } from "@/lib/wallet";
 
-type Phase = "idle" | "awaiting" | "broadcasting" | "included" | "failed";
+type Phase = "idle" | "connecting" | "awaiting" | "included" | "failed";
 
 /**
  * The second step of every mutation (Simulate first, then confirm on-chain).
- * Shows the wallet states from spec 12.1 and, always, the gnokey equivalent.
+ * Shows the wallet states from spec 12.1, a receipt, and always the gnokey
+ * equivalent. After inclusion the page re-reads the chain.
  */
-export default function SignAction({ label, pkgPath, func, args, onDone }: {
-  label: string; pkgPath: string; func: string; args: string[]; onDone?: (r: TxResult) => void;
+export default function SignAction({ label, pkgPath, func, args, after, onDone }: {
+  label: string; pkgPath: string; func: string; args: string[]; after?: string; onDone?: (r: TxResult) => void;
 }) {
+  const router = useRouter();
   const [phase, setPhase] = useState<Phase>("idle");
   const [result, setResult] = useState<TxResult | null>(null);
   const [msg, setMsg] = useState("");
   const [showCli, setShowCli] = useState(false);
+  const gas = gasFor(func);
 
   async function sign() {
-    setMsg("");
-    let w = await readWallet(config.chainId);
-    if (w.kind === "disconnected") w = await connectWallet(config.chainId);
-    if (w.kind === "none") { setMsg("No Adena wallet found. Use the gnokey command below."); setShowCli(true); return; }
-    if (w.kind === "wrong-chain") { setMsg("Adena is on " + w.chainId + "; switch it to " + config.chainId + "."); return; }
-    if (w.kind !== "connected") { setMsg("Connect a wallet first."); return; }
-    setPhase("awaiting");
-    const r = await callRealm(w.address, pkgPath, func, args);
-    setPhase(r.ok ? "included" : "failed");
-    setResult(r);
-    onDone?.(r);
+    setMsg(""); setResult(null);
+    setPhase("connecting");
+    try {
+      let w = await readWallet(config.chainId);
+      if (w.kind === "disconnected") {
+        const c = await connectWallet(config.chainId);
+        w = c.state;
+        if (c.error) { setMsg(c.error); setPhase("idle"); return; }
+      }
+      if (w.kind === "none") { setMsg("No Adena wallet found. Use the gnokey command below."); setShowCli(true); setPhase("idle"); return; }
+      if (w.kind === "wrong-chain") { setMsg("Adena is on " + w.chainId + "; switch it to " + config.chainId + " and try again."); setPhase("idle"); return; }
+      if (w.kind !== "connected") { setMsg("Connect a wallet first."); setPhase("idle"); return; }
+      setPhase("awaiting");
+      const r = await callRealm(w.address, pkgPath, func, args);
+      setResult(r);
+      setPhase(r.ok ? "included" : "failed");
+      onDone?.(r);
+      if (r.ok) {
+        if (r.runId) router.push("/runs/" + r.runId);
+        else router.refresh();
+      }
+    } catch (e) {
+      setMsg((e as Error).message || "The wallet call failed.");
+      setPhase("failed");
+    }
   }
 
+  const busy = phase === "connecting" || phase === "awaiting";
   return (
     <div>
       <div className="row">
-        <button className="btn" onClick={sign} disabled={phase === "awaiting" || phase === "broadcasting"}>
-          {phase === "awaiting" ? "Awaiting signature…" : phase === "broadcasting" ? "Broadcasting…" : label}
+        <button className="btn" onClick={sign} disabled={busy} aria-busy={busy}>
+          {phase === "connecting" ? "Connecting wallet…" : phase === "awaiting" ? "Confirm in Adena, then broadcasting…" : label}
         </button>
-        <button className="btn ghost" onClick={() => setShowCli(!showCli)}>{showCli ? "Hide" : "Show"} gnokey command</button>
+        <button className="btn ghost" onClick={() => setShowCli(!showCli)} aria-expanded={showCli}>{showCli ? "Hide" : "Show"} gnokey command</button>
       </div>
-      {msg && <p className="small error">{msg}</p>}
-      {result && result.ok && (
-        <div className="banner st-ok" style={{ marginTop: 10 }}>
-          <span className="dot" /><span className="word" style={{ fontSize: 16 }}>Included</span>
-          <code className="small">tx {result.hash}</code>{result.height ? <code className="small side">height {result.height}</code> : null}
-        </div>
-      )}
-      {result && !result.ok && <div className="banner st-bad" style={{ marginTop: 10 }}><span className="dot" /><span>Failed: {result.error}</span></div>}
+      <p className="small muted" style={{ margin: "8px 0 0" }}>
+        Up to {(gas / 1e6).toLocaleString()}M gas, fee {(feeFor(gas) / 1e6).toLocaleString()} GNOT, plus the chain&apos;s storage deposit for the new records.
+      </p>
+      <div aria-live="polite">
+        {msg && <p className="small error" role="alert">{msg}</p>}
+        {result && result.ok && (
+          <div className="banner st-ok" style={{ marginTop: 10, flexWrap: "wrap" }}>
+            <span className="dot" /><span className="word" style={{ fontSize: 16 }}>Included</span>
+            {result.hash && <code className="small">tx {result.hash}</code>}
+            {result.height && <code className="small">height {result.height}</code>}
+            {result.gasUsed && <code className="small">gas {Number(result.gasUsed).toLocaleString()} of {result.gasWanted.toLocaleString()}</code>}
+            {result.runId && <Link className="link-accent small banner-side" href={"/runs/" + result.runId}>{result.runId} →</Link>}
+            {!result.runId && after && <Link className="link-accent small banner-side" href={after}>See the result →</Link>}
+          </div>
+        )}
+        {result && !result.ok && (
+          <div className="banner st-bad" style={{ marginTop: 10 }}>
+            <span className="dot" /><span>Not included: {result.error}</span>
+            {result.hash && <code className="small banner-side">tx {result.hash}</code>}
+          </div>
+        )}
+      </div>
       {showCli && (
         <pre className="code panel" style={{ marginTop: 10, whiteSpace: "pre-wrap", wordBreak: "break-all" }}>{gnokeyCommand(pkgPath, func, args, config.chainId, config.rpc)}</pre>
       )}

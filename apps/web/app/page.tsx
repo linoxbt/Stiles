@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { realms, run, summary, ChainError } from "@/lib/gno";
+import { messageOf, realms, run } from "@/lib/gno";
 import { config, gnowebUrl } from "@/lib/config";
-import type { RecordItem, RunView, Summary } from "@/lib/types";
+import type { RealmListItem, RecordItem, RunView } from "@/lib/types";
 import { describeRecord } from "@/lib/status";
 import CodePanel from "@/components/CodePanel";
 
@@ -20,26 +20,29 @@ function shortPath(p: string) {
 }
 
 export default async function Home() {
-  let summaries: Summary[] = [];
+  let list: RealmListItem[] = [];
   let error = "";
   let featured: RunView | null = null;
+  // Newest first by block, then by run number, across every realm.
+  const runNum = (id: string) => Number(id.slice(4));
   try {
-    const list = await realms();
-    summaries = await Promise.all(list.map((r) => summary(r.path)));
-    const violatingRuns = summaries.flatMap((s) => (s.runs ?? []).filter((r) => r.verdict === "VIOLATION"));
-    const anyRun = summaries.flatMap((s) => s.runs ?? []);
-    const pick = violatingRuns[violatingRuns.length - 1] ?? anyRun[0];
+    list = await realms();
+    const runs = list.flatMap((s) => s.runs).sort((a, b) => b.height - a.height || runNum(b.id) - runNum(a.id));
+    const pick = runs.find((r) => r.verdict === "VIOLATION") ?? runs[0];
     if (pick) featured = await run(pick.id);
   } catch (e) {
-    error = (e as ChainError).message;
+    error = messageOf(e);
   }
-  const featuredRealm = featured ? summaries.find((s) => s.path === featured!.realm) : undefined;
+  const featuredRealm = featured ? list.find((s) => s.path === featured!.realm) : undefined;
   const events: RecordItem[] = (featuredRealm?.records ?? []).slice(0, 5);
-  const verified = summaries.filter((s) => s.status === "VERIFIED").length;
-  const violating = summaries.filter((s) => (s.findings ?? []).some((f) => f.severity === "High" || f.severity === "Critical")).length;
-  const recordTotal = summaries.reduce((n, s) => n + (s.recordCount ?? 0), 0);
-  const runTotal = summaries.reduce((n, s) => n + (s.runs?.length ?? 0), 0);
-  const latestFinding = summaries.flatMap((s) => (s.findings ?? []).map((f) => ({ f, realm: s.path }))).pop();
+  const verified = list.filter((s) => s.status === "VERIFIED").length;
+  const violating = list.filter((s) => s.high > 0).length;
+  const recordTotal = list.reduce((n, s) => n + s.recordCount, 0);
+  const runTotal = list.reduce((n, s) => n + s.runCount, 0);
+  const latestFinding = list
+    .filter((s) => s.latestFinding)
+    .map((s) => ({ f: s.latestFinding!, realm: s.path }))
+    .sort((a, b) => b.f.confirmedAt - a.f.confirmedAt || runNum(b.f.id) - runNum(a.f.id))[0];
 
   return (
     <main>
@@ -47,7 +50,7 @@ export default async function Home() {
         <div className="wrap hero-grid">
           <div>
             {latestFinding ? (
-              <Link href={"/runs/" + latestFinding.f.run} className="pill" style={{ display: "inline-flex", gap: 10, alignItems: "center" }}>
+              <Link href={"/findings/" + latestFinding.f.id} className="pill" style={{ display: "inline-flex", gap: 10, alignItems: "center" }}>
                 <span className="tag bad">Latest finding</span>
                 <span>{latestFinding.f.invariant} broken on {shortPath(latestFinding.realm)} →</span>
               </Link>
@@ -129,7 +132,7 @@ export default async function Home() {
           <div className="grid3">
             <Link href="/realms" className="card stat">
               <span className="eyebrow" style={{ color: "var(--muted)" }}>Realms</span>
-              <span className="num">{summaries.length}</span>
+              <span className="num">{list.length}</span>
               <span className="muted small">{verified} verified · {violating} with confirmed violations</span>
               <span className="link-accent">See who kept their promises →</span>
             </Link>

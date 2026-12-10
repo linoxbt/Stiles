@@ -148,7 +148,7 @@ h1, h2, h3 { margin: 0; color: var(--ink); }
 .banner .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; flex: none; }
 .banner { flex-wrap: wrap; }
 .banner .word { font-size: 20px; font-weight: 600; letter-spacing: -0.2px; white-space: nowrap; }
-.banner .side { margin-left: auto; }
+.banner-side { margin-left: auto; }
 .st-ok { color: var(--ok); background: var(--ok-tint); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
 .st-bad { color: var(--bad); background: var(--bad-tint); border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
 .st-warn { color: var(--warn); background: var(--warn-tint); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
@@ -221,7 +221,7 @@ h1, h2, h3 { margin: 0; color: var(--ink); }
 .table tr.pinned td { background: var(--bad-tint); }
 .table td.fail, .table tr.pinned td.fail { background: var(--bad-bar); color: #fff; font-family: var(--mono); font-size: 12px; text-align: center; }
 .table td.hold { color: var(--muted); text-align: center; font-size: 12px; }
-.scroll { overflow-x: auto; }
+.scroll { overflow-x: auto; position: relative; }
 .kv { display: grid; grid-template-columns: 150px 1fr; gap: 10px 20px; font-size: 14px; margin: 0; }
 .kv dt { color: var(--muted); font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; padding-top: 2px; }
 .kv dd { margin: 0; overflow-wrap: anywhere; }
@@ -234,3 +234,23 @@ textarea.editor { width: 100%; background: transparent; color: var(--panel-text)
 .cta h3 { color: var(--panel-text); font-size: 30px; letter-spacing: -0.5px; line-height: 1.2; }
 @media (max-width: 900px) { .cta { grid-template-columns: 1fr; padding: 32px; } }
 .footer { border-top: 1px solid var(--line); margin-top: 72px; padding: 28px 0 40px; color: var(--muted); font-size: 13px; }
+
+/* Loading placeholders */
+.skeleton { border-radius: 6px; background: linear-gradient(90deg, var(--line) 0%, var(--paper) 50%, var(--line) 100%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Narrow screens: the header wraps onto two rows instead of overflowing. */
+@media (max-width: 720px) {
+  .topbar .wrap { flex-wrap: wrap; height: auto; padding-top: 10px; padding-bottom: 10px; gap: 10px 14px; }
+  .topbar nav { order: 3; width: 100%; margin-left: 0; gap: 16px; overflow-x: auto; padding-bottom: 2px; }
+  .topbar .chip { font-size: 11px; }
+  .topbar .iconbtn { margin-left: auto; }
+}
+
+/* Grid and flex children may shrink below their content: long realm paths,
+   hashes and code wrap or scroll inside their own box, not the page. */
+.docs > *, .hero-grid > *, .grid3 > *, .entry > *, .cta > *, .kv > * { min-width: 0; }
+.mono, code, .lead, .display, .title, .h2, .pill { overflow-wrap: anywhere; }
+.pill { max-width: 100%; }

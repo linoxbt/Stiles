@@ -1,16 +1,25 @@
 // Every address the app uses comes from the environment (see .env.example).
+// next.config.mjs refuses a production build without NEXT_PUBLIC_STILES, so a
+// deploy can never silently read the dev namespace below.
 export const config = {
   chainId: process.env.NEXT_PUBLIC_CHAIN_ID ?? "dev",
   rpc: process.env.NEXT_PUBLIC_GNO_RPC ?? "http://127.0.0.1:26657",
   gnoweb: process.env.NEXT_PUBLIC_GNOWEB ?? "http://127.0.0.1:8888",
   stiles: process.env.NEXT_PUBLIC_STILES ?? "gno.land/r/stilesdev/stiles",
-  demoV1: process.env.NEXT_PUBLIC_DEMO_V1 ?? "gno.land/r/stilesdev/tavernpoints/v1",
-  demoV2: process.env.NEXT_PUBLIC_DEMO_V2 ?? "gno.land/r/stilesdev/tavernpoints/v2",
-  vault: process.env.NEXT_PUBLIC_VAULT ?? "gno.land/r/stilesdev/tavernvault",
 };
 
-/** gnoweb URL for a realm path plus an optional Render argument. */
+/** gnoweb URL for a package path plus an optional Render argument. */
 export function gnowebUrl(pkgPath: string, page = ""): string {
   const p = pkgPath.replace(/^gno\.land/, "");
   return config.gnoweb + p + (page ? ":" + page : "");
+}
+
+/** Gas each call may use, measured on an in-memory node with headroom. Run
+ *  replays one scenario; RunSuite and ConfirmSuccessor replay the whole suite. */
+export const GAS: Record<string, number> = { Run: 150_000_000, RunSuite: 1_000_000_000, ConfirmSuccessor: 1_000_000_000 };
+export const DEFAULT_GAS = 100_000_000;
+
+/** Onyx's minimum gas price is 1ugnot per 1,000 gas; pay exactly that. */
+export function feeFor(gasWanted: number): number {
+  return Math.ceil(gasWanted / 1000);
 }

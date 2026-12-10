@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { realms, summary, ChainError } from "@/lib/gno";
+import { messageOf, realms, summary } from "@/lib/gno";
+import { PATH_RE } from "@/lib/ids";
 import { config } from "@/lib/config";
 import StatusBanner from "@/components/StatusBanner";
 import CodePanel from "@/components/CodePanel";
@@ -10,8 +11,14 @@ export default async function Verify({ searchParams }: { searchParams: Promise<{
   const path = ((await searchParams).path ?? "").trim();
   let s = null, error = "";
   let known: string[] = [];
-  try { known = (await realms()).map((r) => r.path); } catch {}
-  if (path) { try { s = await summary(path); } catch (e) { error = (e as ChainError).message; } }
+  const [list, sum] = await Promise.allSettled([
+    realms(),
+    path && PATH_RE.test(path) ? summary(path) : Promise.reject(null),
+  ]);
+  if (list.status === "fulfilled") known = list.value.map((r) => r.path);
+  if (path && !PATH_RE.test(path)) error = "That is not a package path: use letters, digits and _ . / - only.";
+  else if (path && sum.status === "fulfilled") s = sum.value;
+  else if (path && sum.status === "rejected") error = messageOf(sum.reason);
   const high = s?.findings?.filter((f) => f.severity === "High" || f.severity === "Critical").length ?? 0;
   return (
     <main>
@@ -22,7 +29,8 @@ export default async function Verify({ searchParams }: { searchParams: Promise<{
           <p className="lead" style={{ marginTop: 0 }}>The same answer your realm gets from <code>stiles.IsVerified(path)</code>, with the scope that comes with it.</p>
           <form className="search" style={{ marginTop: 24 }}>
             <span className="muted">⌕</span>
-            <input name="path" defaultValue={path} placeholder="gno.land/r/… realm path" />
+            <label htmlFor="verify-path" className="sr-only">Realm path</label>
+            <input id="verify-path" name="path" defaultValue={path} placeholder="gno.land/r/… realm path" maxLength={200} autoComplete="off" />
             <span className="kbd">Enter</span>
           </form>
           {known.length > 0 && (
@@ -36,7 +44,7 @@ export default async function Verify({ searchParams }: { searchParams: Promise<{
       {(error || s) && (
         <section className="section">
           <div className="wrap">
-            {error && <p className="error">{error}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
             {s && (
               <div className="hero-grid" style={{ alignItems: "start" }}>
                 <div>

@@ -7,10 +7,10 @@ export default function StatusBanner({ status, scope, flags, side }: {
 }) {
   return (
     <div>
-      <div className={"banner st-" + statusTone[status]}>
-        <span className="dot" />
+      <div className={"banner st-" + statusTone[status]} role="status" aria-label={"Status: " + statusHeadline[status]}>
+        <span className="dot" aria-hidden="true" />
         <span className="word">{statusHeadline[status]}</span>
-        <span className="side row" style={{ gap: 14 }}>
+        <span className="banner-side row" style={{ gap: 14 }}>
           {side}
           <code className="small">IsVerified = {String(status === "VERIFIED")}</code>
         </span>

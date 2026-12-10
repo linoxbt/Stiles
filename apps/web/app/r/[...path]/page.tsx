@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { summary, ChainError } from "@/lib/gno";
+import { PATH_RE, REALM_PAGES } from "@/lib/ids";
+import { auditLive, messageOf, promises, records, summary } from "@/lib/gno";
 import { config, gnowebUrl } from "@/lib/config";
-import type { Summary } from "@/lib/types";
+import { gnoQuoted, shellQuote } from "@/lib/qeval";
+import type { Promises, RecordPage, Summary } from "@/lib/types";
 import { statusHeadline, statusTone, verdictTone } from "@/lib/status";
 import StatusBanner from "@/components/StatusBanner";
 import ScenarioComposer from "@/components/ScenarioComposer";
@@ -12,13 +14,14 @@ import RunBars from "@/components/RunBars";
 import CodePanel from "@/components/CodePanel";
 import SideNav from "@/components/SideNav";
 import { RecordChainCheck } from "@/components/ChainCheck";
+import AutoRefresh from "@/components/AutoRefresh";
 
 export const dynamic = "force-dynamic";
 
 // A realm's record is split into independent pages: /r/<realm path> is the
 // overview, and /r/<realm path>/-/<page> each section. The "-" separates the
 // realm path (which has slashes) from the page name.
-const PAGES = ["rules", "promises", "tests", "findings", "runs", "audit", "timeline", "integrate"] as const;
+const PAGES = REALM_PAGES;
 type Page = (typeof PAGES)[number] | "overview";
 
 const TITLES: Record<Page, string> = {
@@ -35,24 +38,50 @@ function parse(segments: string[]): { path: string; page: Page } | null {
   return { path: parts.slice(0, i).join("/"), page };
 }
 
+/** Optional data a page needs beyond the summary; each read fails on its own. */
+type Extra = { promises?: Promises | string; audit?: string; auditError?: string; page?: RecordPage | string; from?: number };
+const PAGE_SIZE = 25;
+
 const href = (path: string, page: Page) => "/r/" + path + (page === "overview" ? "" : "/-/" + page);
 const sevTone = (s: string) => (s === "Critical" || s === "High" ? "bad" : s === "Medium" ? "warn" : "neutral");
 
-export default async function RealmPage({ params }: { params: Promise<{ path: string[] }> }) {
+export default async function RealmPage({ params, searchParams }: {
+  params: Promise<{ path: string[] }>; searchParams: Promise<{ from?: string }>;
+}) {
   const parsed = parse((await params).path);
-  if (!parsed) notFound();
+  if (!parsed || !PATH_RE.test(parsed.path)) notFound();
   const { path, page } = parsed;
+  const fromParam = Number((await searchParams).from);
 
-  let s: Summary;
-  try { s = await summary(path); } catch (e) {
+  const wantsPromises = page === "overview" || page === "promises" || page === "tests";
+  const [sum, prom, audit] = await Promise.allSettled([
+    summary(path),
+    wantsPromises ? promises(path) : Promise.resolve(undefined),
+    page === "audit" ? auditLive(path) : Promise.resolve(undefined),
+  ]);
+  if (sum.status === "rejected") {
     return (
       <main className="wrap page-head">
         <div className="eyebrow">Realm record</div>
         <h1 className="title" style={{ marginTop: 10 }}><code style={{ fontSize: "0.6em" }}>{path}</code></h1>
-        <p className="error">{(e as ChainError).message}</p>
+        <p className="error" role="alert">{messageOf(sum.reason)}</p>
         <p>gnoweb fallback: <a href={gnowebUrl(config.stiles, "realm/" + path)}>{gnowebUrl(config.stiles, "realm/" + path)}</a></p>
       </main>
     );
+  }
+  const s: Summary = sum.value;
+  const extra: Extra = {};
+  if (wantsPromises) extra.promises = prom.status === "fulfilled" ? prom.value : messageOf(prom.reason);
+  if (page === "audit") {
+    if (audit.status === "fulfilled") extra.audit = audit.value;
+    else extra.auditError = messageOf(audit.reason);
+  }
+  if (page === "timeline" && s.status !== "UNREGISTERED") {
+    const total = s.recordCount ?? 0;
+    // Newest page by default; ?from=N shows records N..N+24.
+    const from = Number.isInteger(fromParam) && fromParam >= 1 ? Math.min(fromParam, Math.max(1, total)) : Math.max(1, total - PAGE_SIZE + 1);
+    extra.from = from;
+    try { extra.page = await records(path, from, PAGE_SIZE); } catch (e) { extra.page = messageOf(e); }
   }
   if (s.status === "UNREGISTERED") {
     return (
@@ -100,39 +129,41 @@ export default async function RealmPage({ params }: { params: Promise<{ path: st
 
       <div className="wrap docs" style={{ paddingTop: 40 }}>
         <SideNav groups={groups} current={page} />
-        <div>{renderPage(page, s, path)}</div>
+        <div>{renderPage(page, s, path, extra)}</div>
       </div>
     </main>
   );
 }
 
-function renderPage(page: Page, s: Summary, path: string) {
+function renderPage(page: Page, s: Summary, path: string, x: Extra) {
   switch (page) {
-    case "overview": return <Overview s={s} path={path} />;
+    case "overview": return <Overview s={s} path={path} x={x} />;
     case "rules": return <Rules s={s} />;
-    case "promises": return <Promises s={s} />;
-    case "tests": return <Tests s={s} path={path} />;
+    case "promises": return <PromiseList s={s} x={x} />;
+    case "tests": return <Tests s={s} path={path} x={x} />;
     case "findings": return <Findings s={s} />;
     case "runs": return <Runs s={s} />;
-    case "audit": return <Audit s={s} path={path} />;
-    case "timeline": return <Timeline s={s} path={path} />;
+    case "audit": return <Audit path={path} x={x} />;
+    case "timeline": return <Timeline s={s} path={path} x={x} />;
     case "integrate": return <Integrate s={s} path={path} />;
   }
 }
 
-function Overview({ s, path }: { s: Summary; path: string }) {
+const promiseList = (x: Extra) => (typeof x.promises === "object" ? x.promises.promises : []);
+const promiseError = (x: Extra) => (typeof x.promises === "string" ? x.promises : x.promises?.error || "");
+
+function Overview({ s, path, x }: { s: Summary; path: string; x: Extra }) {
   const suite = s.suite ?? [];
   const passed = suite.filter((e) => e.verdict === "PASS").length;
   const ran = suite.filter((e) => e.verdict).length;
   const high = (s.findings ?? []).filter((f) => f.severity === "High" || f.severity === "Critical").length;
-  const auditClean = (s.audit ?? "").includes("no mismatches");
   const cards: { page: Page; label: string; num: string; text: string }[] = [
     { page: "rules", label: "Rules", num: "v" + s.activeVersion, text: s.pending ? `v${s.pending.version} pending, activates at block ${s.pending.activateAt}` : `${(s.versions ?? []).length} version${(s.versions ?? []).length === 1 ? "" : "s"} on record` },
-    { page: "promises", label: "Promises", num: String((s.promises ?? []).length), text: "invariants checked after every step" },
+    { page: "promises", label: "Promises", num: promiseError(x) ? "?" : String(promiseList(x).length), text: promiseError(x) ? "the harness could not list them" : "invariants checked after every step" },
     { page: "tests", label: "Suite", num: ran ? `${passed}/${suite.length}` : String(suite.length), text: ran ? `passing under rules v${s.activeVersion}` : "scenarios, not run under the active rules" },
     { page: "findings", label: "Findings", num: String((s.findings ?? []).length), text: high ? `${high} High or Critical, permanent` : "no promise broken" },
-    { page: "runs", label: "Runs", num: String((s.runs ?? []).length), text: "executed on-chain on fresh sandboxes" },
-    { page: "audit", label: "Live audit", num: auditClean ? "clean" : "mismatch", text: "production replayed against the rules" },
+    { page: "runs", label: "Runs", num: String(s.runCount ?? (s.runs ?? []).length), text: "executed on-chain on fresh sandboxes" },
+    { page: "audit", label: "Live audit", num: "Replay", text: "check production against the published rules, free" },
   ];
   return (
     <div>
@@ -140,7 +171,7 @@ function Overview({ s, path }: { s: Summary; path: string }) {
         {cards.map((c) => (
           <Link key={c.page} href={href(path, c.page)} className="card stat">
             <span className="eyebrow" style={{ color: "var(--muted)" }}>{c.label}</span>
-            <span className={"num" + (c.page === "findings" && high ? " error" : c.page === "audit" && !auditClean ? " error" : "")}>{c.num}</span>
+            <span className={"num" + (c.page === "findings" && high ? " error" : "")}>{c.num}</span>
             <span className="muted small">{c.text}</span>
           </Link>
         ))}
@@ -151,9 +182,9 @@ function Overview({ s, path }: { s: Summary; path: string }) {
       </div>
       <div className="card card-pad" style={{ marginTop: 16 }}>
         <dl className="kv">
-          <dt>Engine</dt><dd><code>{s.engine}</code></dd>
-          <dt>Harness</dt><dd><code>{s.harness}</code> <span className="muted small">the test adapter: public and immutable, named in every record</span></dd>
-          <dt>Admin</dt><dd><code>{s.admin}</code></dd>
+          <dt>Engine</dt><dd><a href={gnowebUrl(s.engine ?? "")}><code>{s.engine}</code></a> <span className="muted small">declared by the realm</span></dd>
+          <dt>Harness</dt><dd><a href={gnowebUrl(s.harness ?? "")}><code>{s.harness}</code></a> <span className="muted small">declared by the realm; read its source to judge what the tests mean</span></dd>
+          <dt>Admin</dt><dd><code>{s.admin}</code>{!s.adminActed && <span className="muted small"> named by the realm; unconfirmed until this address makes an admin call</span>}</dd>
           <dt>Registered</dt><dd>block {s.registeredAt}; rule changes wait {s.minDelay} blocks</dd>
           {s.prev && <><dt>Predecessor</dt><dd><Link href={"/r/" + s.prev}><code>{s.prev}</code></Link></dd></>}
           {s.next && <><dt>Successor</dt><dd><Link href={"/r/" + s.next}><code>{s.next}</code></Link></dd></>}
@@ -185,10 +216,11 @@ function Rules({ s }: { s: Summary }) {
       <div className="eyebrow" style={{ marginTop: 24 }}>Active: v{s.activeVersion}</div>
       {describe(s.rules ?? "").map((d) => <p key={d} style={{ margin: "6px 0" }}>{d}</p>)}
       <p className="small muted">Published text <code>{s.rules}</code></p>
+      {s.pending && <AutoRefresh seconds={15} />}
       {s.pending && (
         <div className="banner st-warn" style={{ marginTop: 18, display: "block" }}>
           <div className="row"><span className="dot" /><span className="word">Rules v{s.pending.version} pending</span>
-            <span className="mono small" style={{ marginLeft: "auto" }}>activates at block {s.pending.activateAt} · in {blocksLeft} blocks</span></div>
+            <span className="mono small" style={{ marginLeft: "auto" }}>activates at block {s.pending.activateAt} · {blocksLeft > 0 ? `in ${blocksLeft} blocks (as of block ${s.height})` : "now"}</span></div>
           <div className="diff" style={{ marginTop: 12, color: "var(--ink)" }}>
             {s.pending.diff.map((d) => { const [f, c] = d.split(/ (.+)/); return [<span key={d + "f"}>{f}</span>, <span key={d + "c"}>{c}</span>]; })}
           </div>
@@ -208,12 +240,13 @@ function Rules({ s }: { s: Summary }) {
   );
 }
 
-function Promises({ s }: { s: Summary }) {
+function PromiseList({ s, x }: { s: Summary; x: Extra }) {
   return (
     <div>
-      <p className="lead" style={{ marginTop: 0 }}>Checked after every step of every run. A broken High or Critical promise is a permanent finding against this engine.</p>
+      <p className="lead" style={{ marginTop: 0 }}>Checked after every step of every run. A broken High or Critical promise is a permanent finding against this realm.</p>
+      {promiseError(x) && <p className="error" role="alert">The harness could not list its promises: {promiseError(x)}</p>}
       <div className="grid3" style={{ marginTop: 20 }}>
-        {(s.promises ?? []).map((p) => (
+        {promiseList(x).map((p) => (
           <div key={p.id} className="card card-link">
             <span className={"tag " + sevTone(p.severity)} style={{ alignSelf: "flex-start" }}>{p.severity}</span>
             <span className="h3">{p.id}</span>
@@ -221,12 +254,12 @@ function Promises({ s }: { s: Summary }) {
           </div>
         ))}
       </div>
-      <p className="small muted" style={{ marginTop: 16 }}>Declared by the harness <code>{s.harness}</code>; <code>RULES-REPRODUCE</code> is added by Stiles.</p>
+      <p className="small muted" style={{ marginTop: 16 }}>Declared by the harness <a href={gnowebUrl(s.harness ?? "")}><code>{s.harness}</code></a>; <code>RULES-REPRODUCE</code> is added by Stiles.</p>
     </div>
   );
 }
 
-function Tests({ s, path }: { s: Summary; path: string }) {
+function Tests({ s, path, x }: { s: Summary; path: string; x: Extra }) {
   const examples = (s.suite ?? []).slice(0, 6).map((e) => ({ text: e.text, class: e.class }));
   return (
     <div>
@@ -242,12 +275,12 @@ function Tests({ s, path }: { s: Summary; path: string }) {
           </div>
         ))}
       </div>
-      {(s.suite ?? []).length > 0 && <div style={{ marginTop: 16 }}><SignAction label="Run the suite on-chain" pkgPath={config.stiles} func="RunSuite" args={[path]} /></div>}
+      {(s.suite ?? []).length > 0 && <div style={{ marginTop: 16 }}><SignAction label="Run the suite on-chain" pkgPath={config.stiles} func="RunSuite" args={[path]} after={href(path, "runs")} /></div>}
       <div className="section" style={{ paddingBottom: 0 }}>
         <div className="eyebrow">Challenge</div>
         <h2 className="h2" style={{ margin: "8px 0 6px" }}>Try to break a promise.</h2>
         <p className="muted" style={{ marginTop: 0 }}>Simulate for free first. Run it on-chain to make the chain record the verdict, whoever you are.</p>
-        <ScenarioComposer path={path} examples={examples} invariants={(s.promises ?? []).map((p) => p.id)} />
+        <ScenarioComposer path={path} examples={examples} invariants={promiseList(x).map((p) => p.id)} />
       </div>
     </div>
   );
@@ -261,9 +294,9 @@ function Findings({ s }: { s: Summary }) {
       {list.length > 0 && (
         <div className="card rows" style={{ marginTop: 16 }}>
           {list.map((f) => (
-            <Link key={f.id} href={"/runs/" + f.run} className="entry">
+            <Link key={f.id} href={"/findings/" + f.id} className="entry">
               <div className="when"><span className={"tag " + sevTone(f.severity)}>{f.severity}</span><span className="date">{f.id}</span></div>
-              <div><span className="h3" style={{ fontSize: 17 }}>{f.invariant} broken</span><div className="desc">Confirmed by {f.run} under rules v{f.ruleVersion}.</div></div>
+              <div><span className="h3" style={{ fontSize: 17 }}>{f.invariant} broken</span><div className="desc">Confirmed by {f.run} under rules v{f.ruleVersion} at block {f.confirmedAt}.</div></div>
               <span className="link-accent">Evidence →</span>
             </Link>
           ))}
@@ -277,6 +310,7 @@ function Runs({ s }: { s: Summary }) {
   return (
     <div>
       <p className="lead" style={{ marginTop: 0 }}>Each run executed inside a transaction, on a fresh sandbox of the engine that was thrown away afterwards.</p>
+      <p className="small muted">{s.runCount ?? 0} runs in all; the newest {(s.runs ?? []).length} are listed.</p>
       <div className="card svc" style={{ marginTop: 16 }}><RunBars runs={s.runs ?? []} /></div>
       <div className="card rows" style={{ marginTop: 12 }}>
         {(s.runs ?? []).map((r) => (
@@ -291,28 +325,48 @@ function Runs({ s }: { s: Summary }) {
   );
 }
 
-function Audit({ s, path }: { s: Summary; path: string }) {
+function Audit({ path, x }: { path: string; x: Extra }) {
+  const text = x.audit ?? "";
+  const lines = text.split("\n");
   return (
     <div>
-      <p className="lead" style={{ marginTop: 0 }}>The production ledger, read through the realm's own getter and replayed against the rule version each record claims. Free and read-only.</p>
-      <div style={{ marginTop: 16 }}>
-        <CodePanel label="AuditLive" copy={`gnokey query vm/qeval -remote ${config.rpc} -data '${config.stiles}.AuditLive(\`${path}\`, 0, 200)'`}>
-          <pre className="code">{(s.audit ?? "").split("\n").map((l, i) => (
-            <span key={i}>{i === 0 ? <span className={l.includes("no mismatches") ? "" : "s"}>{l}</span> : <span className="s">{l}</span>}{"\n"}</span>
-          ))}</pre>
-        </CodePanel>
-      </div>
-      <p className="small muted" style={{ marginTop: 12 }}>It proves the ledger is consistent with the published rules. A dishonest getter could still lie about its own ledger.</p>
+      <p className="lead" style={{ marginTop: 0 }}>The production ledger, read through the realm's own getter and replayed against the rule version active at each record's height. Free and read-only.</p>
+      {x.auditError ? <p className="error" role="alert">The live audit could not run: {x.auditError}</p> : (
+        <div style={{ marginTop: 16 }}>
+          <CodePanel label="AuditLive" copy={`gnokey query vm/qeval -remote ${config.rpc} -data ${shellQuote(`${config.stiles}.AuditLive(${gnoQuoted(path)}, 0, 200)`)}`}>
+            <pre className="code">{lines.map((l, i) => (
+              <span key={i}><span className={i === 0 && l.includes("no mismatches") ? "" : "s"}>{l}</span>{"\n"}</span>
+            ))}</pre>
+          </CodePanel>
+        </div>
+      )}
+      <p className="small muted" style={{ marginTop: 12 }}>It proves the ledger is consistent with the published rules, for the first 200 records. A dishonest getter could still lie about its own ledger.</p>
     </div>
   );
 }
 
-function Timeline({ s, path }: { s: Summary; path: string }) {
+function Timeline({ s, path, x }: { s: Summary; path: string; x: Extra }) {
+  const total = s.recordCount ?? 0;
+  const page = typeof x.page === "object" ? x.page : null;
+  const from = x.from ?? 1;
+  const shown = page ? [...page.records].reverse() : [];
+  const to = from + (page?.records.length ?? 0) - 1;
+  const older = from > 1 ? Math.max(1, from - PAGE_SIZE) : 0;
+  const newer = to < total ? to + 1 : 0;
   return (
     <div>
       <p className="lead" style={{ marginTop: 0 }}>Append-only and hash-linked: every record carries the hash of the one before it, so the history can be checked without trusting anyone.</p>
-      <RecordChainCheck realm={path} records={s.records ?? []} total={s.recordCount ?? 0} />
-      <div style={{ marginTop: 12 }}><RecordRows records={s.records ?? []} /></div>
+      {typeof x.page === "string" && <p className="error" role="alert">{x.page}</p>}
+      {page && <RecordChainCheck realm={path} records={shown} total={total} from={from} />}
+      <div className="row" style={{ marginTop: 12, justifyContent: "space-between" }}>
+        <span className="small muted">Records {page && page.records.length ? `${from}–${to}` : "none"} of {total}</span>
+        <span className="row" style={{ gap: 12 }}>
+          {newer > 0 && <Link className="link-accent small" href={href(path, "timeline") + "?from=" + Math.min(newer, Math.max(1, total - PAGE_SIZE + 1))}>← Newer</Link>}
+          {older > 0 && <Link className="link-accent small" href={href(path, "timeline") + "?from=" + older}>Older →</Link>}
+          <a className="link-accent small" href={"/api/records?path=" + encodeURIComponent(path)} download>Export all (JSON)</a>
+        </span>
+      </div>
+      <div style={{ marginTop: 12 }}><RecordRows records={shown} /></div>
     </div>
   );
 }

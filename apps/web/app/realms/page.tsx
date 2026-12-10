@@ -1,16 +1,16 @@
 import Link from "next/link";
-import { realms, summary, ChainError } from "@/lib/gno";
-import type { Summary } from "@/lib/types";
+import { messageOf, realms } from "@/lib/gno";
+import type { RealmListItem } from "@/lib/types";
 import { statusHeadline, statusTone } from "@/lib/status";
 import RunBars from "@/components/RunBars";
 
 export const dynamic = "force-dynamic";
 
 export default async function Realms() {
-  let summaries: Summary[] = [];
+  let list: RealmListItem[] = [];
   let error = "";
-  try { summaries = await Promise.all((await realms()).map((r) => summary(r.path))); } catch (e) { error = (e as ChainError).message; }
-  const counts = (st: string) => summaries.filter((s) => s.status === st).length;
+  try { list = await realms(); } catch (e) { error = messageOf(e); }
+  const counts = (st: string) => list.filter((s) => s.status === st).length;
   return (
     <main>
       <div className="page-head">
@@ -30,23 +30,23 @@ export default async function Realms() {
       <section className="section">
         <div className="wrap">
           <div className="section-head">
-            <span className="eyebrow" style={{ color: "var(--muted)" }}>{summaries.length} registered</span>
+            <span className="eyebrow" style={{ color: "var(--muted)" }}>{list.length} registered</span>
             <div className="legend"><span><i style={{ background: "var(--ok-bar)" }} />Pass</span><span><i style={{ background: "var(--bad-bar)" }} />Violation</span><span><i style={{ background: "var(--line)" }} />No run</span></div>
           </div>
-          {error && <p className="error">{error}</p>}
-          {!error && summaries.length === 0 && <div className="card card-pad muted">No realms yet. A realm registers itself from its own code with <code>stiles.Register</code>.</div>}
-          {summaries.length > 0 && (
+          {error && <p className="error" role="alert">{error}</p>}
+          {!error && list.length === 0 && <div className="card card-pad muted">No realms yet. A realm registers itself from its own code with <code>stiles.Register</code>.</div>}
+          {list.length > 0 && (
             <div className="card rows">
-              {summaries.map((s) => (
+              {list.map((s) => (
                 <div key={s.path} className="svc">
                   <div className="svc-head">
                     <Link href={"/r/" + s.path}>{s.path}</Link>
                     <span className="meta">
-                      <span>rules v{s.activeVersion} · suite {s.suite?.length ?? 0} · findings {s.findings?.length ?? 0}</span>
+                      <span>rules v{s.rules} · suite {s.suite} · runs {s.runCount} · findings {s.findings}</span>
                       <span className={"tag " + statusTone[s.status]}>{statusHeadline[s.status]}</span>
                     </span>
                   </div>
-                  <RunBars runs={s.runs ?? []} />
+                  <RunBars runs={s.runs} />
                   <p className="small muted" style={{ margin: "10px 0 0" }}>{s.scope}</p>
                 </div>
               ))}
