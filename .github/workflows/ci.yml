@@ -1,0 +1,60 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # The gno version every test and measurement in this repo was made with.
+  GNO_COMMIT: 9f436b731621c782895e81897f33e265d73afef0
+
+jobs:
+  gno:
+    name: Gno packages (fmt, lint, tests) and the end-to-end demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: gnolang/gno
+          ref: ${{ env.GNO_COMMIT }}
+          path: tools/gno
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/gno/go.mod
+          cache-dependency-path: tools/gno/go.sum
+      - name: Install gno and gnokey
+        working-directory: tools/gno
+        run: go install ./gnovm/cmd/gno ./gno.land/cmd/gnokey
+      - name: Format, lint and test (scripts/test.sh)
+        run: GNO_SRC="$PWD/tools/gno" ./scripts/test.sh
+      - name: End-to-end demo on an in-memory node (scripts/e2e.sh)
+        run: GNO_SRC="$PWD/tools/gno" ./scripts/e2e.sh
+
+  web:
+    name: Web app (typecheck, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      # A build without chain settings is refused on purpose; CI builds with the
+      # local defaults instead. The browser test (npm run test:e2e) needs a
+      # running chain and is run locally (see apps/web/README.md).
+      - run: npm run build
+        env:
+          STILES_ALLOW_DEV_DEFAULTS: "1"

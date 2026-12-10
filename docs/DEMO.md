@@ -12,7 +12,7 @@ Paths below use the placeholder namespace; replace `stilesdev` with the deployed
 ## Before recording
 
 - [ ] Packages deployed (`scripts/deploy.sh`), v1 registered and S1–S6 added (`scripts/seed.sh`). Say so in the first ten seconds.
-- [ ] v2 deployed but **not** registered. Its `minDelay` is 10 blocks (the floor); Onyx blocks take about 3.8 s, so activation comes about 38 s after the proposal. Propose right after registering v2 (about 2:05) to see the flip by about 2:43; if it runs late, cut the wait with an on-screen "N blocks later" label. Never fake the flip.
+- [ ] v2 deployed but **not** registered. Its `minDelay` is 25 blocks; Onyx blocks take about 3.8 s, so activation comes about 95 s after the proposal. Propose right after registering v2 (about 2:05) and cut the wait with an on-screen "25 blocks later" label; the flip itself is shown live. Never fake the flip.
 - [ ] Wallets funded: admin (deployer), judge-demo, attacker.
 - [ ] Web app open on `/r/<V1>`; gnoweb open in a second tab as the fallback.
 - [ ] Terminal ready with the gnokey commands below (the fallback for every step).
@@ -28,15 +28,15 @@ Paths below use the placeholder namespace; replace `stilesdev` with the deployed
 | 1:15–1:35 | Run page: trace, evidence hash "matches". Paste the reproduce command into the terminal; same trace | "This isn't a report someone uploaded. Anyone can replay it for free and get the same answer." | — |
 | 1:35–1:50 | **Run the suite**: FAIL 2/6; replay breaks RULES-REPRODUCE. Findings: three rows | "Three promises broken: two about money, one about the rules themselves." | 3 |
 | 1:50–2:05 | Tavern Vault `Enroll(V1)`: refused, `NOT_VERIFIED: VIOLATION_CONFIRMED` (with tx hash) | "Another realm checks Stiles before trusting v1, and says no." | 4 |
-| 2:05–2:30 | v2 source diff (two lines). Admin registers v2, confirms the link; v1 shows SUPERSEDED. RunSuite(v2): PASS 6/6, **VERIFIED** with its scope sentence | "The fix is a new version. Same tests, and the attacks no longer reproduce." | 5, 5a, 6 |
+| 2:05–2:30 | v2 source diff: claims always recorded (bug A), scoring through the shared rules evaluator, which enforces unique quest nonces (bug B). Admin registers v2, confirms the link; v1 shows SUPERSEDED. RunSuite(v2): PASS 6/6, **VERIFIED** with its scope sentence | "The fix is a new version. Same tests, and the attacks no longer reproduce." | 5, 5a, 6 |
 | (inset ~2:05) | Admin proposes rules v2 (quest 50 → 40) right after registering v2 | — | 5b |
-| 2:30–2:45 | v2 Rules: pending diff, countdown reaches zero; status flips to **OUTDATED** with no transaction | "Even a fair rule change waits in public, and verification goes out of date until it's re-run." | — |
+| 2:30–2:45 | v2 Rules: pending diff and countdown; "25 blocks later"; status flips to **OUTDATED** with no transaction | "Even a fair rule change waits in public, and verification goes out of date until it's re-run." | — |
 | 2:45–2:55 | RunSuite(v2) again: VERIFIED. Vault `Enroll(V2)`: accepted | "Same check, now it says yes." | 6b, 7 |
 | 2:55–3:00 | Timeline: "recomputed in your browser: hashes and links correct" | "Stiles: realms say what they promise, anyone can try to break it, and the chain keeps the record." | — |
 
 ## The transactions (gnokey fallback)
 
-Common flags: `-gas-fee 10000000ugnot -gas-wanted 200000000 -broadcast -chainid <id> -remote <rpc>`.
+Common flags: `-gas-wanted 100000000 -gas-fee 100000ugnot -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443`. `Run` needs `-gas-wanted 150000000 -gas-fee 150000ugnot`; `RunSuite` and `ConfirmSuccessor` need `-gas-wanted 1000000000 -gas-fee 1000000ugnot`.
 
 | Tx | Signer | Call |
 |---|---|---|
@@ -51,7 +51,7 @@ Common flags: `-gas-fee 10000000ugnot -gas-wanted 200000000 -broadcast -chainid 
 | 6b | judge | `-pkgpath $ST -func RunSuite -args $V2` (after activation) |
 | 7 | judge | `-pkgpath $VAULT -func Enroll -args $V2` |
 
-Free checks between steps: `gnokey query vm/qeval -data "$ST.StatusOf(\`$V1\`)"`.
+Free checks between steps: `gnokey query vm/qeval -remote https://rpc.onyx.testnets.gno.land:443 -data "$ST.StatusOf(\`$V1\`)"`.
 
 ## Never fake
 

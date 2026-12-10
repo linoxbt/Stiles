@@ -104,8 +104,9 @@ the web app is not (gnoweb can carry the demo).
 - [x] Simulate → Confirm flow; Adena signing with wallet states, and the gnokey command shown for every action
 - [x] Hash chain and evidence hashes recomputed in the browser (they match the realm's)
 - [x] Checked in a headless browser against a seeded local chain: every page renders, Simulate shows the S5 violation, no console errors
+- [x] T-W-1 (`apps/web/tests/wallet.e2e.mjs`): wallet states, rejection and a signed Run in a browser, with a stand-in for Adena whose transaction gnokey broadcasts
 - [ ] Re-check the Adena `DoContract` call shape against the live extension (needs a browser with Adena)
-- [ ] Deploy to Vercel (waiting for the go-ahead, with Onyx)
+- [ ] Deploy to Netlify (project `stiles-gno` is set up; needs `NEXT_PUBLIC_STILES` after the Onyx deploy)
 
 ## Phase 6 — Integration (Dec 11–12)
 
@@ -119,7 +120,7 @@ the web app is not (gnoweb can carry the demo).
 
 **Done Dec 7.** Results in [SECURITY.md](SECURITY.md).
 
-- [x] T-ST-16 (gas): the cap-limited worst case (10 scenarios × 32 steps in one RunSuite) costs 742M gas and 54 KB storage, under the 1B default
+- [x] T-ST-16 (gas): the cap-limited worst case (10 scenarios × 32 steps in one RunSuite) costs 742M gas and 54 KB storage (870M after the Dec 10 audit fixes), under the 1B gas the app and scripts send for RunSuite
 - [x] T-ST-17 (state fuzz): 300 random scenarios × 2 engines; Simulate never writes, Run appends exactly its records, the chain verifies, v2 never breaks a promise
 - [x] Review against the Gno security guide checklist, including hypothesis (C): harness code runs under Stiles' authority but can't reach its state or forge its events
 - [x] Fresh-eyes review notes and known limits recorded
@@ -132,9 +133,9 @@ to Onyx and nothing is pushed. Measured costs: [DEPLOYMENTS.md](DEPLOYMENTS.md).
 - [x] `scripts/deploy.sh`: namespace rewrite into `build/`, addpkg in dependency order (dry run unless `GO=1`)
 - [x] `scripts/seed.sh`: idempotent v1 registration and S1–S6 (dry run unless `GO=1`)
 - [x] T-E2E-1 locally (`scripts/e2e.sh`): every package deployed with addpkg on an in-memory node, then the Section 20 demo transactions in order, each verdict checked on chain
-- [x] T-E2E-2 locally: the rule change activates after 10 blocks with no Stiles transaction (OUTDATED), then RunSuite restores VERIFIED
+- [x] T-E2E-2 locally: the rule change activates after 25 blocks with no Stiles transaction (OUTDATED), then RunSuite restores VERIFIED
 - [ ] Onyx: deploy, seed, measure block time and set v2's minDelay, DEPLOYMENTS.md hashes (waiting for a go-ahead)
-- [ ] Web app to Vercel (after Phase 4)
+- [ ] Web app to Netlify (after the Onyx deploy)
 - [ ] First video take
 
 ## Phase 9 — Submission (Dec 15–17)
@@ -144,7 +145,7 @@ to Onyx and nothing is pushed. Measured costs: [DEPLOYMENTS.md](DEPLOYMENTS.md).
 - [x] README: what Stiles proves and doesn't, why Gno, the demo, reproduce-a-run command, layout, tests
 - [x] [docs/INTEGRATION.md](docs/INTEGRATION.md): consumer snippet, the integration contract, harness rules, rules text, scenario language, successors
 - [x] [docs/DEMO.md](docs/DEMO.md): the 3:00 runbook with all ten transactions and their gnokey fallbacks
-- [ ] Deploy to Onyx and Vercel (Phase 8), then record the video (under 3:10, every verdict with its tx hash)
+- [ ] Deploy to Onyx and Netlify (Phase 8), then record the video (under 3:10, every verdict with its tx hash)
 - [ ] DoraHacks submission by the evening of Dec 17 (Lagos)
 
 ## P1, only if Phase 8 is done early

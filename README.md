@@ -88,11 +88,14 @@ Package paths use the placeholder namespace `stilesdev`; `scripts/deploy.sh` swa
 ./scripts/test.sh      # gno fmt, lint, no-banker check, every Gno test and filetest
 ./scripts/e2e.sh       # deploy + full demo on an in-memory node
 ./scripts/spikes.sh    # Phase 0 assumptions
-(cd apps/web && npm test && npm run typecheck && npm run build)
+(cd apps/web && npm test && npm run typecheck && STILES_ALLOW_DEV_DEFAULTS=1 npm run build)
+(cd apps/web && npm run test:e2e)   # browser signing test; needs the app and a seeded local chain
 ```
 
 The scripts need a gno checkout at `../tools/gno` (or `GNO_SRC`) with `gno` and `gnokey`
-installed from it: `go install ./gnovm/cmd/gno ./gno.land/cmd/gnokey` there.
+installed from it: `go install ./gnovm/cmd/gno ./gno.land/cmd/gnokey` there, plus
+`(cd contribs/gnodev && go install .)` for the local chain (`scripts/dev-chain.sh`). The
+gno commit every test was run on is `9f436b7`; CI (`.github/workflows/ci.yml`) pins it.
 
 More: [build plan](PHASES.md), [integration guide](docs/INTEGRATION.md),
 [security review](SECURITY.md), [deployments and measured costs](DEPLOYMENTS.md).

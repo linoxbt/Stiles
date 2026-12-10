@@ -42,10 +42,20 @@ record timeline), dark request/response/event panels (scenario, verdict, record 
 and a docs sidebar. It shares the spec's IBM Plex type and warm paper colour. Only the
 design language is reused: no template code, text or assets. Light and dark themes.
 
-Each page needs one query: `RealmsJSON()`, `SummaryJSON(path)` or `RunJSON(id)` on `r/stiles`.
-Signing goes through Adena (`DoContract` with a `/vm.m_call` message; the call shape is an
-assumption to re-check against the live extension), and every action also shows the
-equivalent `gnokey` command.
+## How it reads and signs
+
+Pages read the chain on the server with `vm/qeval` (`lib/gno.ts`): an 8 s timeout, one retry on
+network errors, and a 5 s cache. A realm page loads its sections independently, so one failed
+read shows an error in that section, not a blank page. Chain errors are turned into plain
+sentences (`lib/errors.ts`). Realm paths and run and finding ids are checked before any query
+(`lib/ids.ts`); malformed ones get a 404 from `middleware.ts`.
+
+Two API routes, both rate-limited per client: `POST /api/simulate` (the free preview behind
+"Simulate") and `GET /api/records?path=` (every record of a realm as JSON).
+
+Signing goes through Adena (`DoContract` with a `/vm.m_call` message). Gas is set per call
+(`Run` 150M, `RunSuite` and `ConfirmSuccessor` 1B, others 100M) and the fee is computed at
+Onyx's minimum gas price. Every action also shows the equivalent `gnokey` command.
 
 ## Run locally
 
@@ -57,5 +67,24 @@ npm install
 npm run dev                           # http://localhost:3000
 ```
 
-`npm test` checks trace parsing, qeval decoding and hashing; `npm run typecheck`; `npm run build`.
-For Onyx, set the `NEXT_PUBLIC_*` variables as in `.env.example` and deploy to Vercel.
+## Tests
+
+- `npm test`: trace parsing, qeval decoding, hashing (golden hashes from the chain), error
+  wording, and the StatusBanner and TraceTable components (T-F-1).
+- `npm run typecheck`, `npm run build`.
+- `npm run test:e2e` (T-W-1): the signing flow in a real browser against a running app
+  (`BASE`, default `http://localhost:3100`) and a seeded local chain. Adena is replaced by a
+  stand-in that answers like it and passes the app's transaction to `gnokey`, which signs it
+  with a local test key (`KEYS_HOME`) and broadcasts it, so the chain checks the message, gas
+  and fee. The wallet's own popup is not exercised; check that once by hand with Adena.
+  It uses the machine's Playwright and Chromium (not a project dependency, so `npm ci` stays
+  small); install them with `npm i -g playwright && npx playwright install chromium` if missing.
+
+## Deploy (Netlify)
+
+`netlify.toml` builds this directory. Set `NEXT_PUBLIC_CHAIN_ID`, `NEXT_PUBLIC_GNO_RPC`,
+`NEXT_PUBLIC_GNOWEB` and `NEXT_PUBLIC_STILES` for the target chain (see `.env.example`). A
+production build refuses to run without the chain id, RPC and Stiles path (set
+`STILES_ALLOW_DEV_DEFAULTS=1` only for a local build), and the values are baked in at build
+time. Production responses carry a Content-Security-Policy and the usual security headers
+(`next.config.mjs`).
