@@ -32,18 +32,20 @@ var (
 )
 
 // deployer is the account that added this package. On chain the origin is
-// always set during addpkg; Gno test runners load imported realms without
-// one, so tests fall back to gno's default test caller.
-func deployer() address {
-	if a := unsafe.OriginCaller(); a != "" {
-		return a
-	}
-	return address("g1wymu47drhr0kuq2098m792lytgtj2nyx77yrsm")
-}
+// always set during addpkg. Gno test runners load imported realms without
+// one; then admin stays empty until RegisterWithStiles claims it.
+func deployer() address { return unsafe.OriginCaller() }
 
 // RegisterWithStiles registers this realm, its engine and harness, and rules v1.
 func RegisterWithStiles(cur realm) {
-	if !cur.Previous().IsUserCall() || cur.Previous().Address() != admin {
+	caller := cur.Previous().Address()
+	if !cur.Previous().IsUserCall() {
+		panic("admin only")
+	}
+	if admin == "" {
+		admin = caller // test runners only: no origin at load time
+	}
+	if caller != admin {
 		panic("admin only")
 	}
 	stiles.Register(cross(cur), admin, enginePath, harnessPath, harness.New, Ledger, rulesV1, minDelay, prevPath)

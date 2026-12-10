@@ -27,7 +27,7 @@ var suite = []struct{ text, class string }{
 
 // T-ST-18: the same suite finds exactly two violations on v1 and none on v2.
 func main(cur realm) {
-	admin := tp1.Admin()
+	admin := testutils.TestAddress("admin")
 	testing.SetRealm(testing.NewUserRealm(admin))
 	tp1.RegisterWithStiles(cross(cur))
 	for _, s := range suite {
@@ -51,8 +51,8 @@ func main(cur realm) {
 	testing.SetRealm(testing.NewUserRealm(admin))
 	println("proposed: v", stiles.ProposeRules(cross(cur), v2, "checkin=10/cd100; quest=40/unique; cap=1000"))
 	println("v2:", stiles.StatusOf(v2), stiles.Flags(v2)[0])
-	testing.SkipHeights(10)
-	println("v2 after 10 blocks:", stiles.StatusOf(v2), "active rules v", stiles.ActiveVersion(v2))
+	testing.SkipHeights(25)
+	println("v2 after 25 blocks:", stiles.StatusOf(v2), "active rules v", stiles.ActiveVersion(v2))
 	println("v2:", stiles.RunSuite(cross(cur), v2), stiles.StatusOf(v2))
 
 	// New actions score under v2; the earlier one keeps its v1 points.
@@ -71,7 +71,7 @@ func main(cur realm) {
 // v2: PASS 6/6 VERIFIED
 // proposed: v 2
 // v2: VERIFIED RULE_CHANGE_PENDING
-// v2 after 10 blocks: OUTDATED active rules v 2
+// v2 after 25 blocks: OUTDATED active rules v 2
 // v2: PASS 6/6 VERIFIED
 // ledger: quest q1 rules v 1 points 50
 // ledger: quest q2 rules v 2 points 40

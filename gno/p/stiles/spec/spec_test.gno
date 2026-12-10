@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -91,11 +92,21 @@ func TestSeverityString(t *testing.T) {
 
 // Every accepted scenario survives re-encoding: same steps, same hash.
 func TestCanonicalRoundTrip(t *testing.T) {
-	for _, text := range []string{
+	texts := []string{
 		"alice checkin; wait 100; bob claim 5",
 		"carol quest q1.a:b_c-d",
 		" attacker  claim 1 ;wait 1",
-	} {
+	}
+	// Generated scenarios over every allowed arg character.
+	chars := "abcXYZ019_.:-"
+	for i := 0; i < 40; i++ {
+		arg := ""
+		for j := 0; j <= i%7; j++ {
+			arg += string(chars[(i*7+j*3)%len(chars)])
+		}
+		texts = append(texts, Aliases()[i%5]+"  op"+string(rune('a'+i%26))+" "+arg+" ;  wait "+strconv.Itoa(i+1))
+	}
+	for _, text := range texts {
 		canon, _, err := Canonical(text)
 		urequire.NoError(t, err, text)
 		again, _, err := Canonical(canon)

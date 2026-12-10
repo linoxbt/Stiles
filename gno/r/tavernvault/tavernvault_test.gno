@@ -3,11 +3,14 @@ package tavernvault
 import (
 	"testing"
 
+	"gno.land/p/nt/testutils/v0"
 	"gno.land/p/nt/uassert/v0"
 	"gno.land/r/stilesdev/stiles"
 	tp1 "gno.land/r/stilesdev/tavernpoints/v1"
 	tp2 "gno.land/r/stilesdev/tavernpoints/v2"
 )
+
+var admin = testutils.TestAddress("admin")
 
 const (
 	v1 = "gno.land/r/stilesdev/tavernpoints/v1"
@@ -17,7 +20,7 @@ const (
 // T-V-1: v1 is refused with VIOLATION_CONFIRMED, v2 is refused while
 // UNTESTED, then accepted once its suite passes.
 func TestEnrollFollowsStiles(cur realm, t *testing.T) {
-	testing.SetRealm(testing.NewUserRealm(tp1.Admin()))
+	testing.SetRealm(testing.NewUserRealm(admin))
 	tp1.RegisterWithStiles(cross(cur))
 	stiles.AddToSuite(cross(cur), v1, "attacker quest q1; attacker quest q2; attacker claim 100; attacker claim 100", "double-claim")
 	stiles.AddToSuite(cross(cur), v1, "attacker quest q1; attacker quest q1", "replay")
@@ -26,7 +29,7 @@ func TestEnrollFollowsStiles(cur realm, t *testing.T) {
 	uassert.AbortsWithMessage(t, cur, "NOT_VERIFIED: VIOLATION_CONFIRMED", func() { Enroll(cross(cur), v1) })
 	uassert.AbortsWithMessage(t, cur, "NOT_VERIFIED: UNREGISTERED", func() { Enroll(cross(cur), v2) })
 
-	testing.SetRealm(testing.NewUserRealm(tp1.Admin()))
+	testing.SetRealm(testing.NewUserRealm(admin))
 	tp2.RegisterWithStiles(cross(cur))
 	stiles.ConfirmSuccessor(cross(cur), v1, v2)
 	uassert.AbortsWithMessage(t, cur, "NOT_VERIFIED: UNTESTED", func() { Enroll(cross(cur), v2) })

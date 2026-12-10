@@ -13,5 +13,7 @@ echo "== gno test (spikes)"
 (cd "$here/spikes" && gno test -v ./... 2>&1 | grep -E '^(---|ok|FAIL)')
 
 echo "== in-memory chain (spikes/chain/testdata)"
-cp "$here/spikes/chain/stiles_spike_test.go" "$GNO_SRC/gno.land/pkg/integration/zz_stiles_spike_test.go"
+dst="$GNO_SRC/gno.land/pkg/integration/zz_stiles_spike_test.go"
+cp "$here/spikes/chain/stiles_spike_test.go" "$dst"
+trap 'rm -f "$dst"' EXIT # leave the gno checkout as we found it
 (cd "$GNO_SRC/gno.land/pkg/integration" && STILES_SPIKES="$here/spikes" go test -run TestStilesSpikes -count=1 -v . "$@")

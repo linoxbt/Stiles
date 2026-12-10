@@ -149,13 +149,11 @@ func Canonical(text string) (string, []Step, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	enc := Encode(steps)
-	// The stored form must itself be a valid scenario, or the evidence
-	// could not be reproduced later.
-	if again, err := Parse(enc); err != nil || Encode(again) != enc {
-		return "", nil, errors.New("scenario: does not survive re-encoding")
-	}
-	return enc, steps, nil
+	// Encode always re-parses to the same steps: aliases, ops, wait counts
+	// and args are validated to contain no whitespace and no ';', so
+	// splitting the encoding gives back exactly these fields
+	// (TestCanonicalRoundTrip). Re-parsing here would double the cost.
+	return Encode(steps), steps, nil
 }
 
 var aliasNames = []string{"admin", "alice", "attacker", "bob", "carol"}

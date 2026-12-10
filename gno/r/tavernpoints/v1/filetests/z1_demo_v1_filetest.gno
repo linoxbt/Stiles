@@ -28,7 +28,7 @@ func balances() string {
 }
 
 func main(cur realm) {
-	admin := tp.Admin()
+	admin := testutils.TestAddress("admin")
 	testing.SetRealm(testing.NewUserRealm(admin))
 	tp.RegisterWithStiles(cross(cur))
 	for _, s := range suite {

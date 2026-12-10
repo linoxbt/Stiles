@@ -105,7 +105,7 @@ stdout OK!
 gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.StatusOf(`gno.land/r/stilesdev/tavernpoints/v1`)'
 stdout 'SUPERSEDED'
 
-# Tx 5b: a fair rule change, which must wait 10 blocks in public.
+# Tx 5b: a fair rule change, which must wait 25 blocks in public.
 gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func ProposeRules -args 'gno.land/r/stilesdev/tavernpoints/v2' -args 'checkin=10/cd100; quest=40/unique; cap=1000' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
 
 stdout '2 int'
@@ -120,6 +120,36 @@ gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.StatusOf(`gno.land/r/s
 stdout 'VERIFIED'
 
 # Blocks pass; activation needs no transaction from Stiles.
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
+gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
+
 gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
 
 gnokey maketx send -send 1ugnot -to $attacker_user_addr -gas-wanted 2_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test test1
@@ -179,3 +209,17 @@ stdout 'status: VERIFIED'
 
 gnokey query vm/qrender --data 'gno.land/r/stilesdev/tavernvault:'
 stdout 'gno.land/r/stilesdev/tavernpoints/v2'
+
+# The web app's reads: one query per list page, promises apart from the summary.
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.RealmsJSON()'
+stdout 'tavernpoints/v2\\",\\"status\\":\\"VERIFIED'
+
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.PromisesJSON(`gno.land/r/stilesdev/tavernpoints/v2`)'
+stdout 'RULES-REPRODUCE'
+
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.FindingJSON(`fnd-1`)'
+stdout 'invariant\\":\\"INV-4'
+
+# A scenario argument can't carry markup or shell quotes.
+! gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func Run -args 'gno.land/r/stilesdev/tavernpoints/v2' -args 'alice quest a|b' -gas-wanted 200_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test judge
+stderr 'args may use only'
