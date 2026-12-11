@@ -1,8 +1,47 @@
 # Deployments
 
-Nothing is deployed yet. The Onyx deploy waits for a go-ahead: it publishes packages and
-needs a funded testnet key. Everything below was measured on an in-memory gno.land node by
-`scripts/e2e.sh` (gno `9f436b7`), which deploys with the same `addpkg` order as `scripts/deploy.sh`.
+## Onyx (deployed Dec 11)
+
+Namespace `g163mvadwwuelhs7ygjxzedlkcyyc8le5mv0h2yv` (the deploy key's address; it is the admin of both Tavern Points realms).
+Explorer: https://onyx.testnets.gno.land/r/g163mvadwwuelhs7ygjxzedlkcyyc8le5mv0h2yv/stiles
+
+| Package | Height | Tx hash |
+|---|---|---|
+| `gno.land/p/NS/stiles/rules` | 1789369 | `NrY5lXDpD7sSy3Hgce7gfsgsZsh5CRAAXlZcQB3g9lk=` |
+| `gno.land/p/NS/stiles/spec` | 1789370 | `1aWvP8gr3WV+gZuj40IJNEplYxU/8/i2pti+3Q/XWPQ=` |
+| `gno.land/r/NS/stiles` | 1789371 | `08LjPbv4SJE4BkKFqypMp9GDXRXpFFWzBumfqc+74Gs=` |
+| `gno.land/p/NS/tavernpoints/v1` | 1789372 | `G/is5Fj90LdsjZwNWYVpAUpJFY0o75rsM8EqrCsouPk=` |
+| `gno.land/p/NS/tavernpoints/v1/harness` | 1789373 | `FWd5jCpljSfpmh6oIRTLMSPUz2GlfrFWEdzgqNYkRfM=` |
+| `gno.land/r/NS/tavernpoints/v1` | 1789374 | `G41kppnvF1hEvjlg8uD9b5N2Z45aK9qEnoXJP/q9d8U=` |
+| `gno.land/p/NS/tavernpoints/v2` | 1789375 | `X9Js7lqnzV8157GOwKO81db3uge3qZR8o1bRqar2HiY=` |
+| `gno.land/p/NS/tavernpoints/v2/harness` | 1789376 | `sihO9IVQCVspq3ykvUsdLebMbyv0l4TapBmWqWQiBJI=` |
+| `gno.land/r/NS/tavernpoints/v2` | 1789377 | `xo3+7yi0IHy9uBzrvsWOxMqPvA5mLErtfUShAI0WdZI=` |
+| `gno.land/r/NS/tavernvault` | 1789378 | `Q8cD2581IGhsckJ/J32DLggFqG4KrxLPLt+6uguh+qg=` |
+
+(`NS` = `g163mvadwwuelhs7ygjxzedlkcyyc8le5mv0h2yv`.)
+
+Seed (`scripts/seed.sh`): v1 registered at 1789492 (`a8KtLc7t1fvw8oNwCCbwrdM+m4Psdr3KkUU911j/O14=`),
+S1–S6 added at 1789493–1789498.
+
+Demo, played on chain with the deploy key in both roles:
+
+| Step | Height | Tx hash | Result |
+|---|---|---|---|
+| 1 v1 `Quest q1` | 1789504 | `9wVlqSBhmJPEt2twS+E93DkT1Y/IFbd0qVaW10mYZOE=` | ok |
+| 2 `Run` v1, double claim | 1789505 | `zRG3Wmdkm8DFqFgeDeMnnl2qA2ogAfHB5fMIz5yzSEI=` | finding, VIOLATION_CONFIRMED |
+| 3 `RunSuite` v1 | 1789506 | `eeYMMyQxhPe5fISQept12+jJADCxgAe0Z6++1MdpdIw=` | violations recorded |
+| 4 vault `Enroll` v1 | 1789507 | `xGxoh/nZAQNub//83H9huYhqglbJ2MyPX6jQr0O7vLw=` | refused: `NOT_VERIFIED: VIOLATION_CONFIRMED` |
+| 5 v2 `RegisterWithStiles` | 1789510 | `CYZgOPx+I8JIZcnQztpWuxFQ9600LG0LVK64dsyk7Bw=` | ok |
+| 5a `ConfirmSuccessor` v1 → v2 | 1789513 | `ftCn1vMbI3hw0+kq3YwiCmnjyMd+MG+pOsmRGdjrlC8=` | v1 SUPERSEDED |
+| 6 `RunSuite` v2 | 1789516 | `g9nKGXM305m3CisosPvo0MgEwuO/whsaPqoMmmScutE=` | v2 VERIFIED |
+| 7 vault `Enroll` v2 | 1789519 | `6H/mQzgOt5ZyymmCNcM4gA5qilzjhiM2+uP6pQqgx08=` | ok |
+| 5b `ProposeRules` v2 | 1789520 | `oDKmewRIsGrVhCI4Y7WfcWopl6XNWA9j/uGhls+7ADY=` | v2 OUTDATED once active (~60 s) |
+| 6b `RunSuite` v2, new rules | 1789637 | `AM7asOy+RJgah3Vf/oscI8qg22HxJFcT6wk5LBplsqE=` | v2 VERIFIED |
+
+Onyx's public RPC answers from more than one node, and a node can trail by a few minutes:
+right after a deploy a read may say "package not found", and gnokey's pre-broadcast
+simulation can fail ("unknown address", "unexpected node"). Nothing is sent in that case;
+wait and re-run (both scripts skip what is already on chain).
 
 ## How to deploy (Onyx)
 
@@ -31,9 +70,9 @@ deploy commands may need a retry.
 The Vercel project `stiles` in the `linoxbt1` workspace is linked to `linoxbt/Stiles`, builds
 `apps/web` with Node 22 and redeploys on every push to `main`
 (https://stiles-delta.vercel.app; the `-linoxbt1` aliases sit behind Vercel login). Its chain settings are Onyx (`NEXT_PUBLIC_CHAIN_ID`,
-`NEXT_PUBLIC_GNO_RPC`, `NEXT_PUBLIC_GNOWEB`); `NEXT_PUBLIC_STILES` holds the placeholder
-`gno.land/r/stilesdev/stiles` until the Onyx deploy. After it, set `NEXT_PUBLIC_STILES` to the
-deployed `gno.land/r/<ns>/stiles` and redeploy: the values are baked in at build time.
+`NEXT_PUBLIC_GNO_RPC`, `NEXT_PUBLIC_GNOWEB`) and `NEXT_PUBLIC_STILES` is
+`gno.land/r/g163mvadwwuelhs7ygjxzedlkcyyc8le5mv0h2yv/stiles`. The values are baked in at build time, so a
+change needs a redeploy. Branch (preview) deploys are off: only `main` deploys.
 
 `apps/web/netlify.toml` is kept for the Netlify project `stiles-gno`, which was set up but
 never deployed.

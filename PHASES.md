@@ -134,8 +134,8 @@ to Onyx and nothing is pushed. Measured costs: [DEPLOYMENTS.md](DEPLOYMENTS.md).
 - [x] `scripts/seed.sh`: idempotent v1 registration and S1–S6 (dry run unless `GO=1`)
 - [x] T-E2E-1 locally (`scripts/e2e.sh`): every package deployed with addpkg on an in-memory node, then the Section 20 demo transactions in order, each verdict checked on chain
 - [x] T-E2E-2 locally: the rule change activates after 25 blocks with no Stiles transaction (OUTDATED), then RunSuite restores VERIFIED
-- [ ] Onyx: deploy, seed, measure block time and set v2's minDelay, DEPLOYMENTS.md hashes (waiting for a go-ahead)
-- [ ] Point the Vercel app at the Onyx realms (after the Onyx deploy)
+- [x] Onyx: deploy, seed, demo transactions and DEPLOYMENTS.md hashes (Dec 11, namespace g163mv…h2yv)
+- [x] Point the Vercel app at the Onyx realms
 - [ ] First video take
 
 ## Phase 9 — Submission (Dec 15–17)
@@ -145,7 +145,7 @@ to Onyx and nothing is pushed. Measured costs: [DEPLOYMENTS.md](DEPLOYMENTS.md).
 - [x] README: what Stiles proves and doesn't, why Gno, the demo, reproduce-a-run command, layout, tests
 - [x] [docs/INTEGRATION.md](docs/INTEGRATION.md): consumer snippet, the integration contract, harness rules, rules text, scenario language, successors
 - [x] [docs/DEMO.md](docs/DEMO.md): the 3:00 runbook with all ten transactions and their gnokey fallbacks
-- [ ] Deploy to Onyx and repoint Vercel (Phase 8), then record the video (under 3:10, every verdict with its tx hash)
+- [ ] Record the video (under 3:10, every verdict with its tx hash)
 - [ ] DoraHacks submission by the evening of Dec 17 (Lagos)
 
 ## P1, only if Phase 8 is done early
