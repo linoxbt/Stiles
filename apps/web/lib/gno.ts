@@ -6,9 +6,16 @@ import type { FindingView, Promises, RealmPage, RecordPage, RunView, Summary } f
 
 export class ChainError extends Error {}
 
-const TIMEOUT_MS = 8_000;
+// The public RPC answers healthy reads in well under a second, but some requests
+// hang. So each attempt gives up after 3 s and is retried, up to 4 times.
+const TIMEOUT_MS = 3_000;
+const ATTEMPTS = 4;
 const CACHE_MS = 5_000;
+// If every attempt fails, the last good answer is served for up to 15 minutes:
+// records only grow, so a slightly old page beats an error page.
+const STALE_MS = 15 * 60_000;
 const cache = new Map<string, { at: number; value: Promise<string> }>();
+const lastGood = new Map<string, { at: number; text: string }>();
 
 async function post(path: string, data: string): Promise<string> {
   const res = await fetch(config.rpc, {
@@ -35,19 +42,27 @@ async function post(path: string, data: string): Promise<string> {
   return Buffer.from(base.Data ?? "", "base64").toString("utf8");
 }
 
-/** One abci_query with an 8 s timeout, one retry on network failure, and a 5 s cache. */
+/**
+ * One abci_query: up to 4 attempts of 3 s each on network failure or timeout, a
+ * 5 s cache, and the last good answer (up to 15 min old) when the RPC is down.
+ */
 async function abciQuery(path: string, data: string): Promise<string> {
   const key = path + "\n" + data;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
   const value = (async () => {
-    for (let attempt = 0; ; attempt++) {
+    for (let attempt = 1; ; attempt++) {
       try {
-        return await post(path, data);
+        const text = await post(path, data);
+        lastGood.set(key, { at: Date.now(), text });
+        if (lastGood.size > 500) lastGood.delete(lastGood.keys().next().value as string);
+        return text;
       } catch (e) {
         if (e instanceof ChainError) throw e; // the chain answered: don't retry
-        if (attempt === 0) continue;
-        console.error("[stiles] RPC unreachable:", config.rpc, (e as Error).message);
+        if (attempt < ATTEMPTS) continue;
+        console.error("[stiles] RPC unreachable after", ATTEMPTS, "attempts:", config.rpc, (e as Error).message);
+        const old = lastGood.get(key);
+        if (old && Date.now() - old.at < STALE_MS) return old.text;
         throw new ChainError("The chain's RPC at " + config.rpc + " did not answer. Try again in a moment.");
       }
     }

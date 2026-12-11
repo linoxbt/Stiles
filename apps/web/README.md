@@ -51,8 +51,9 @@ screens, and a panel that slides in from the right edge, from the menu button, o
 
 ## How it reads and signs
 
-Pages read the chain on the server with `vm/qeval` (`lib/gno.ts`): an 8 s timeout, one retry on
-network errors, and a 5 s cache. A realm page loads its sections independently, so one failed
+Pages read the chain on the server with `vm/qeval` (`lib/gno.ts`): 3 s per attempt and up to 4 attempts on
+network errors (the public RPC sometimes hangs), a 5 s cache, and the last good answer for up to
+15 minutes when the RPC stays down. A realm page loads its sections independently, so one failed
 read shows an error in that section, not a blank page. Chain errors are turned into plain
 sentences (`lib/errors.ts`). Realm paths and run and finding ids are checked before any query
 (`lib/ids.ts`); malformed ones get a 404 from `middleware.ts`.
