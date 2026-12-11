@@ -1,6 +1,8 @@
-import "@fontsource/ibm-plex-sans/400.css";
-import "@fontsource/ibm-plex-sans/500.css";
-import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/schibsted-grotesk/500.css";
+import "@fontsource/schibsted-grotesk/600.css";
+import "@fontsource/hanken-grotesk/400.css";
+import "@fontsource/hanken-grotesk/500.css";
+import "@fontsource/hanken-grotesk/600.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "./globals.css";
@@ -32,20 +34,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <header className="topbar">
           <div className="wrap">
-            <Link href="/" className="brand" aria-label="Stiles home"><Logo size={28} /></Link>
-            <span className="chip">{config.chainId}</span>
+            <Link href="/" className="brand" aria-label="Stiles home"><Logo size={30} /></Link>
             <NavLinks gnoweb={gnowebUrl(config.stiles)} />
-            <ThemeToggle />
-            <WalletButton />
+            <div className="right">
+              <span className="chip live" title="The chain this app reads and signs for">{config.chainId}</span>
+              <ThemeToggle />
+              <WalletButton />
+            </div>
           </div>
         </header>
         {children}
-        <footer className="footer">
-          <div className="wrap row" style={{ justifyContent: "space-between" }}>
-            <span className="row" style={{ gap: 12 }}><Logo size={20} /><span>Reads everything from <code>{config.stiles}</code>; the same records are on gnoweb.</span></span>
-            <span className="mono">{config.chainId}</span>
-          </div>
-        </footer>
       </body>
     </html>
   );

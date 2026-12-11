@@ -35,12 +35,16 @@ light and dark backgrounds are in `public/brand/`.
 
 ## Design
 
-The visual language is adapted from the Patchnote docs/changelog/status template on the
-Framer marketplace, chosen because its pieces map onto Stiles' own: a status banner
-(the realm's status), uptime squares (one per recent run), a changelog (the hash-linked
-record timeline), dark request/response/event panels (scenario, verdict, record events)
-and a docs sidebar. It shares the spec's IBM Plex type and warm paper colour. Only the
-design language is reused: no template code, text or assets. Light and dark themes.
+The visual language is adapted from the "Cyber Security" template on the Framer marketplace,
+chosen because its subject is Stiles' own: a sweep that finds problems and pins each one as a
+callout with its severity, a score card, a live findings table, a coverage list, and a dark
+"one incident, two endings" timeline. Here the callouts are a realm's real promises (kept or
+broken by the latest run), the score is promises kept, and the table is the latest on-chain
+runs. Type is Schibsted Grotesk for headings, Hanken Grotesk for text and IBM Plex Mono for
+labels, on warm paper with a signal red and a verified green. Only the design language is
+reused: no template code, text or assets. Light and dark themes.
+
+The footer appears on the landing page only; every other page stands on its own.
 
 ## How it reads and signs
 

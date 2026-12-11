@@ -1,167 +1,300 @@
 import Link from "next/link";
-import { messageOf, realms, run } from "@/lib/gno";
+import { messageOf, promises, realms, run } from "@/lib/gno";
 import { config, gnowebUrl } from "@/lib/config";
-import type { RealmListItem, RecordItem, RunView } from "@/lib/types";
-import { describeRecord } from "@/lib/status";
-import CodePanel from "@/components/CodePanel";
+import type { Promise_, RealmListItem, RunItem, RunView } from "@/lib/types";
+import { statusHeadline, statusTone } from "@/lib/status";
+import SiteFooter from "@/components/SiteFooter";
 
 export const dynamic = "force-dynamic";
 
-/** The short right-hand label of a record event. */
-function eventMeta(r: RecordItem): string {
-  if (r.kind === "SUCCESSOR") return shortPath(r.ref.split(" ")[0]);
-  if (r.kind === "SUITE_PASS" || r.kind === "SUITE_FAIL") return r.ref;
-  if (r.kind === "SUITE_ADD") return r.ref.slice(0, 8) + "…";
-  return r.ref.split(" ")[0].slice(0, 18);
-}
+const shortPath = (p: string) => p.replace(/^gno\.land\/r\/[^/]+\//, "");
+const runNum = (id: string) => Number(id.slice(4));
 
-function shortPath(p: string) {
-  return p.replace(/^gno\.land\/r\/[^/]+\//, "");
-}
+type Row = RunItem & { realm: string };
 
 export default async function Home() {
   let list: RealmListItem[] = [];
   let error = "";
   let featured: RunView | null = null;
-  // Newest first by block, then by run number, across every realm.
-  const runNum = (id: string) => Number(id.slice(4));
+  let featuredPromises: Promise_[] = [];
   try {
     list = (await realms()).realms; // the first page: enough to pick a featured run
-    const runs = list.flatMap((s) => s.runs).sort((a, b) => b.height - a.height || runNum(b.id) - runNum(a.id));
-    const pick = runs.find((r) => r.verdict === "VIOLATION") ?? runs[0];
-    if (pick) featured = await run(pick.id);
+    const all = list.flatMap((s) => s.runs).sort((a, b) => b.height - a.height || runNum(b.id) - runNum(a.id));
+    const pick = all.find((r) => r.verdict === "VIOLATION") ?? all[0];
+    if (pick) {
+      // The featured run is one extra read: if it alone fails, the rest of the page still shows.
+      featured = await run(pick.id).catch(() => null);
+      if (featured) featuredPromises = (await promises(featured.realm).catch(() => ({ promises: [], error: "" }))).promises;
+      if (!featured) error = "The latest run (" + pick.id + ") didn't load. Refresh to try again.";
+    }
   } catch (e) {
     error = messageOf(e);
   }
-  const featuredRealm = featured ? list.find((s) => s.path === featured!.realm) : undefined;
-  const events: RecordItem[] = (featuredRealm?.records ?? []).slice(0, 5);
+
   const verified = list.filter((s) => s.status === "VERIFIED").length;
-  const violating = list.filter((s) => s.high > 0).length;
+  const violating = list.filter((s) => s.status === "VIOLATION_CONFIRMED" || s.high > 0).length;
   const recordTotal = list.reduce((n, s) => n + s.recordCount, 0);
   const runTotal = list.reduce((n, s) => n + s.runCount, 0);
+  const findingTotal = list.reduce((n, s) => n + s.findings, 0);
+  const rows: Row[] = list
+    .flatMap((s) => s.runs.map((r) => ({ ...r, realm: s.path })))
+    .sort((a, b) => b.height - a.height || runNum(b.id) - runNum(a.id))
+    .slice(0, 6);
   const latestFinding = list
     .filter((s) => s.latestFinding)
     .map((s) => ({ f: s.latestFinding!, realm: s.path }))
     .sort((a, b) => b.f.confirmedAt - a.f.confirmedAt || runNum(b.f.id) - runNum(a.f.id))[0];
+  // The fix that closed it: the successor link recorded on the broken realm, if any.
+  const closedAt = latestFinding
+    ? list.find((s) => s.path === latestFinding.realm)?.records.find((r) => r.kind === "SUCCESSOR")?.height
+    : undefined;
+
+  const broken = new Set((featured?.failed ?? "").split(",").filter(Boolean));
+  const pins = featuredPromises.slice(0, 6);
+  const kept = featuredPromises.filter((p) => !broken.has(p.id)).length;
 
   return (
+    <>
     <main>
+      {/* 1. Hero: the sweep */}
       <section className="hero">
         <div className="wrap hero-grid">
           <div>
-            {latestFinding ? (
-              <Link href={"/findings/" + latestFinding.f.id} className="pill" style={{ display: "inline-flex", gap: 10, alignItems: "center" }}>
-                <span className="tag bad">Latest finding</span>
-                <span>{latestFinding.f.invariant} broken on {shortPath(latestFinding.realm)} →</span>
-              </Link>
-            ) : (
-              <span className="eyebrow">Integrity protocol for Gno realms</span>
-            )}
-            <h1 className="display" style={{ marginTop: 22 }}>Realms make promises. The chain keeps score.</h1>
-            <p className="lead" style={{ marginTop: 20 }}>
-              A realm publishes its rules and the promises its logic keeps. Anyone can try to break them: the chain
-              runs the attack inside a transaction, on a throwaway copy of the logic, and records who was right.
+            <span className="eyebrow">Integrity protocol for Gno realms</span>
+            <h1 className="display" style={{ marginTop: 22 }}>
+              Realms make promises. The chain <span className="u-bad">tests</span> them.
+            </h1>
+            <p className="lead" style={{ marginTop: 22 }}>
+              A realm publishes its rules and the promises its logic keeps. Anyone can try to break them: the chain runs
+              the attempt inside a transaction, on a throwaway copy of the logic, and records who was right.
             </p>
-            <div className="row" style={{ marginTop: 28 }}>
-              <Link href="/realms" className="btn">See the realms</Link>
+            <div className="row" style={{ marginTop: 30 }}>
+              <Link href="/realms" className="btn">Run a test</Link>
               <Link href="/verify" className="btn ghost">Check a realm</Link>
             </div>
-            <p className="mono small muted" style={{ marginTop: 22 }}>Stiles realm&nbsp;&nbsp;{config.stiles}</p>
+            <p className="label" style={{ marginTop: 26 }}>
+              {runTotal} runs · {findingTotal} findings · {recordTotal} records on {config.chainId}
+            </p>
           </div>
 
-          <div>
+          <div className="sweep" aria-label="The latest run against a realm's promises">
+            <div className="beam" aria-hidden="true" />
             {error ? (
-              <CodePanel label="RPC">
-                <pre className="code"><span className="c"># {error}</span>{"\n"}<span className="c"># The same records are on gnoweb:</span>{"\n"}{gnowebUrl(config.stiles)}</pre>
-              </CodePanel>
+              <div className="card card-pad scorecard" style={{ left: 24, right: 24, width: "auto" }}>
+                <div className="eyebrow">Can't read the chain</div>
+                <p className="small muted" style={{ marginTop: 10 }}>{error}</p>
+                <a className="link-accent small" href={gnowebUrl(config.stiles)} target="_blank" rel="noreferrer">Read the records on gnoweb ↗</a>
+              </div>
             ) : featured ? (
               <>
-                <CodePanel tabs={["scenario"]} copy={featured.scenario}>
-                  <pre className="code">
-                    <span className="ln">1</span><span className="c"># {featured.id} on {shortPath(featured.realm)}, rules v{featured.ruleVersion}</span>{"\n"}
-                    {featured.scenario.split(";").map((s, i) => (
-                      <span key={i}><span className="ln">{i + 2}</span><span className="k">{s.trim().split(" ")[0]}</span> {s.trim().split(" ").slice(1).join(" ")}{"\n"}</span>
-                    ))}
-                  </pre>
-                </CodePanel>
-                <CodePanel
-                  label="Verdict"
-                  right={<span>block {featured.height}</span>}
-                >
-                  <pre className="code">
-                    <span className={"vpill " + (featured.verdict === "PASS" ? "ok" : "bad")}>{featured.verdict}</span>{"\n"}
-                    {"{"}{"\n"}
-                    {"  "}<span className="k">"run"</span>: <span className="s">"{featured.id}"</span>,{"\n"}
-                    {featured.verdict === "VIOLATION" && <>{"  "}<span className="k">"first_failure"</span>: <span className="s">"{featured.invariant} at step {featured.firstFailStep + 1}"</span>,{"\n"}</>}
-                    {featured.verdict === "VIOLATION" && <>{"  "}<span className="k">"severity"</span>: <span className="s">"{featured.severity}"</span>,{"\n"}</>}
-                    {"  "}<span className="k">"engine"</span>: <span className="s">"{featured.engine.replace(/^gno\.land\//, "")}"</span>,{"\n"}
-                    {"  "}<span className="k">"evidence"</span>: <span className="s">"{featured.evidenceHash.slice(0, 10)}…"</span>{"\n"}
-                    {"}"}
-                  </pre>
-                </CodePanel>
-                <div className="panel">
-                  <div className="panel-label">RECORDS · {shortPath(featured.realm)}</div>
-                  <div className="events">
-                    {events.map((r) => {
-                      const d = describeRecord(r);
-                      return (
-                        <div key={r.seq} className="ev">
-                          <span className="t">blk {r.height}</span>
-                          <span className={"d " + (d.tone === "neutral" || d.tone === "super" ? "info" : d.tone)} />
-                          <span>{r.kind.toLowerCase()}</span>
-                          <span className="m">{eventMeta(r)}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                <div className="pins">
+                  {pins.map((p) => {
+                    const bad = broken.has(p.id);
+                    return (
+                      <Link key={p.id} href={"/runs/" + featured!.id} className={"pin" + (bad ? "" : " ok")}>
+                        <span className="ring" aria-hidden="true" />
+                        <span className="callout">
+                          <span className="k"><b>{p.id}</b> · {p.severity} · {bad ? "broken" : "kept"}</span>
+                          <span className="v" style={{ display: "block" }}>{p.desc}</span>
+                        </span>
+                      </Link>
+                    );
+                  })}
                 </div>
+                <Link href={"/runs/" + featured.id} className="card scorecard" style={{ textDecoration: "none", color: "inherit" }}>
+                  <div className="row" style={{ justifyContent: "space-between" }}>
+                    <span className="label">{featured.id} · block {featured.height}</span>
+                    <span className={"tag " + (featured.verdict === "PASS" ? "ok" : "bad")}>{featured.verdict}</span>
+                  </div>
+                  <div style={{ marginTop: 10 }}>
+                    <span className="big">{kept}</span>
+                    <span className="of">/ {featuredPromises.length} promises kept</span>
+                  </div>
+                  <div className={"meter" + (broken.size ? " bad" : "")} style={{ marginTop: 12 }}>
+                    <i style={{ width: (featuredPromises.length ? (kept / featuredPromises.length) * 100 : 0) + "%" }} />
+                  </div>
+                  <p className="small muted" style={{ marginTop: 10 }}>
+                    {shortPath(featured.realm)}, rules v{featured.ruleVersion}
+                    {broken.size ? <> · first broken at step {featured.firstFailStep + 1}</> : null}
+                  </p>
+                </Link>
               </>
             ) : (
-              <CodePanel label="scenario">
-                <pre className="code"><span className="c"># No runs yet. Open a realm and simulate one, for free.</span></pre>
-              </CodePanel>
+              <div className="card card-pad scorecard">
+                <div className="eyebrow plain">No runs yet</div>
+                <p className="small muted" style={{ marginTop: 10 }}>Open a realm and simulate a scenario, for free.</p>
+              </div>
             )}
           </div>
         </div>
       </section>
 
+      {/* 2. Live state */}
       <section className="section">
         <div className="wrap">
-          <div className="eyebrow">Explore</div>
-          <h2 className="h2" style={{ margin: "8px 0 18px" }}>Every record has its own page.</h2>
-          <div className="grid3">
-            <Link href="/realms" className="card stat">
-              <span className="eyebrow" style={{ color: "var(--muted)" }}>Realms</span>
-              <span className="num">{list.length}</span>
-              <span className="muted small">{verified} verified · {violating} with confirmed violations</span>
-              <span className="link-accent">See who kept their promises →</span>
+          <div className="section-head">
+            <div>
+              <span className="eyebrow">Live on {config.chainId}</span>
+              <h2 className="h2" style={{ marginTop: 14 }}>Every verdict is a <span className="u-ok">read</span>, not a claim.</h2>
+            </div>
+            <Link href="/realms" className="btn ghost small">All realms</Link>
+          </div>
+          <div className="grid4" style={{ marginTop: 28 }}>
+            <Link href="/realms" className="card card-pad card-link">
+              <span className="label">Realms registered</span>
+              <span className="stat-num">{list.length}</span>
+              <div className="meter" style={{ marginTop: 10 }}><i style={{ width: list.length ? (verified / list.length) * 100 + "%" : "0%" }} /></div>
+              <span className="small muted">{verified} verified right now</span>
             </Link>
-            <Link href="/records" className="card stat">
-              <span className="eyebrow" style={{ color: "var(--muted)" }}>Records</span>
-              <span className="num">{recordTotal}</span>
-              <span className="muted small">{runTotal} runs executed on-chain, hash-linked per realm</span>
-              <span className="link-accent">Read the integrity log →</span>
+            <Link href="/realms" className="card card-pad card-link">
+              <span className="label">Confirmed violations</span>
+              <span className="stat-num">{violating}</span>
+              <div className="meter bad" style={{ marginTop: 10 }}><i style={{ width: list.length ? (violating / list.length) * 100 + "%" : "0%" }} /></div>
+              <span className="small muted">realms with a High or Critical finding</span>
             </Link>
-            <Link href="/verify" className="card stat">
-              <span className="eyebrow" style={{ color: "var(--muted)" }}>Verify</span>
-              <span className="num">1 read</span>
-              <span className="muted small">What <code>stiles.IsVerified(path)</code> answers, and what it covers</span>
-              <span className="link-accent">Check a realm →</span>
+            <Link href="/records" className="card card-pad card-link">
+              <span className="label">Runs executed</span>
+              <span className="stat-num">{runTotal}</span>
+              <span className="small muted">each one inside a transaction, with an evidence hash</span>
             </Link>
+            <Link href="/records" className="card card-pad card-link">
+              <span className="label">Records</span>
+              <span className="stat-num">{recordTotal}</span>
+              <span className="small muted">hash-linked per realm, append-only</span>
+            </Link>
+          </div>
+          {list.length > 0 && (
+            <div className="card" style={{ marginTop: 18 }}>
+              <div className="rows">
+                {list.slice(0, 6).map((s) => (
+                  <Link key={s.path} href={"/r/" + s.path} className="entry" style={{ textDecoration: "none", color: "inherit" }}>
+                    <span className={"tag " + statusTone[s.status]}>{statusHeadline[s.status]}</span>
+                    <span className="mono">{shortPath(s.path)}</span>
+                    <span className="small muted">{s.rules ? "rules v" + s.rules : ""} · {s.suite} scenarios · {s.findings} findings</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 3. One finding, start to finish */}
+      <section className="section band">
+        <div className="wrap split">
+          <div>
+            <span className="eyebrow">How a finding closes</span>
+            {latestFinding ? (
+              <h2 className="h2" style={{ marginTop: 14 }}>
+                Broken at block {latestFinding.f.confirmedAt}.{" "}
+                {closedAt ? <>Replaced at block <span className="u-ok">{closedAt}</span>.</> : <>On the <span className="u-bad">record</span> for good.</>}
+              </h2>
+            ) : (
+              <h2 className="h2" style={{ marginTop: 14 }}>Broken in a transaction. <span className="u-bad">Recorded</span> in the same one.</h2>
+            )}
+            <p className="lead" style={{ marginTop: 16 }}>
+              Nobody reviews a finding. The chain executed the scenario, the promise failed, and the record says so. A fix
+              ships as a new realm that inherits the attack as a regression test.
+            </p>
+            <ul className="checks">
+              <li><span>Scenarios run on a fresh copy of the realm's logic, never on live state</span></li>
+              <li><span>Each run is stored with its rules version, suite version and evidence hash</span></li>
+              <li><span>Integrators check <code>stiles.IsVerified(path)</code> before moving value</span></li>
+            </ul>
+          </div>
+          <div className="card">
+            <div className="panel-head" style={{ background: "transparent", color: "var(--ink)", borderBottom: "1px solid var(--line)" }}>
+              <span className="label">Latest runs</span>
+              <span className="right"><span className="chip live">{config.chainId}</span></span>
+            </div>
+            <div className="scroll">
+              <table className="table">
+                <thead>
+                  <tr><th>Block</th><th>Run</th><th>Realm</th><th>Rules</th><th>Verdict</th></tr>
+                </thead>
+                <tbody>
+                  {rows.length === 0 && (
+                    <tr><td colSpan={5} className="muted">{error ? "Can't read the chain right now." : "No runs yet."}</td></tr>
+                  )}
+                  {rows.map((r) => (
+                    <tr key={r.id}>
+                      <td className="mono">{r.height}</td>
+                      <td><Link href={"/runs/" + r.id} className="link-accent mono">{r.id}</Link></td>
+                      <td className="mono">{shortPath(r.realm)}</td>
+                      <td className="mono">v{r.ruleVersion}</td>
+                      <td><span className={"tag " + (r.verdict === "PASS" ? "ok" : r.verdict === "VIOLATION" ? "bad" : "neutral")}>{r.verdict}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
 
+      {/* 4. Coverage */}
+      <section className="section">
+        <div className="wrap split" style={{ alignItems: "start" }}>
+          <div>
+            <span className="eyebrow">What Stiles covers</span>
+            <h2 className="h2" style={{ marginTop: 14 }}>Four things on chain. <span className="u-bad">Nothing</span> off it.</h2>
+            <p className="lead" style={{ marginTop: 16 }}>
+              Stiles never says a realm is safe. It says what was tested, under which rules, and what happened.
+            </p>
+          </div>
+          <div className="numbered">
+            <div><span className="n">01</span><span className="h">Rules</span><span className="d">Versioned, time-locked</span></div>
+            <div><span className="n">02</span><span className="h">Promises</span><span className="d">Invariants with severity</span></div>
+            <div><span className="n">03</span><span className="h">Runs</span><span className="d">Executed in a transaction</span></div>
+            <div><span className="n">04</span><span className="h">Findings</span><span className="d">Confirmed by the chain</span></div>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Two endings */}
+      <section className="section dark">
+        <div className="wrap">
+          <span className="eyebrow">One bug, two endings</span>
+          <h2 className="h2" style={{ marginTop: 14, maxWidth: 820 }}>The same broken promise, with and without a public record.</h2>
+          <div style={{ marginTop: 36 }}>
+            <div className="timeline">
+              <div className="th"><h3>Without Stiles</h3><span className="tag bad">Value lost</span></div>
+              <div className="steps">
+                <div className="step"><span className="o" /><div className="when">Day 0</div><div className="what">A realm ships</div><div className="why">Its docs say balances can't go negative.</div></div>
+                <div className="step"><span className="o" /><div className="when">Day 9</div><div className="what">An attacker finds the hole</div><div className="why">Nobody else knows yet.</div></div>
+                <div className="step"><span className="o" /><div className="when">Day 9</div><div className="what">A vault routes value in</div><div className="why">It trusted the docs.</div></div>
+                <div className="step"><span className="o" /><div className="when">Day 10</div><div className="what">Funds drained</div><div className="why">The fix comes after the loss.</div></div>
+                <div className="step"><span className="o" /><div className="when">Day 12</div><div className="what">A blog post</div><div className="why">Off chain, unverifiable.</div></div>
+              </div>
+            </div>
+            <div className="timeline good">
+              <div className="th"><h3>With Stiles</h3><span className="tag ok">Contained</span></div>
+              <div className="steps">
+                <div className="step"><span className="o" /><div className="when">Block A</div><div className="what">Someone files the attack</div><div className="why">A scenario, run by the chain itself.</div></div>
+                <div className="step"><span className="o" /><div className="when">Block A</div><div className="what">Violation confirmed</div><div className="why">The finding is on the record at once.</div></div>
+                <div className="step ok"><span className="o" /><div className="when">Block A+1</div><div className="what">The vault refuses it</div><div className="why">One read: IsVerified is false.</div></div>
+                <div className="step ok"><span className="o" /><div className="when">Block B</div><div className="what">v2 replaces v1</div><div className="why">The attack becomes its regression test.</div></div>
+                <div className="step ok"><span className="o" /><div className="when">Block B+1</div><div className="what">v2 verified</div><div className="why">The vault accepts the fixed realm.</div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 6. Integrators */}
       <section className="section">
         <div className="wrap">
           <div className="cta">
             <div>
-              <div className="eyebrow">For integrators</div>
-              <h3 style={{ marginTop: 12 }}>Check a verdict before you route value to a realm.</h3>
-              <p style={{ color: "var(--panel-muted)", marginTop: 12 }}>One non-crossing read, free for your realm and through qeval.</p>
-              <Link href="/docs" className="btn accent" style={{ marginTop: 14 }}>Integration guide</Link>
+              <span className="eyebrow">For integrators</span>
+              <h3 style={{ marginTop: 14 }}>Check a verdict before you route value to a realm.</h3>
+              <p style={{ color: "var(--panel-muted)", marginTop: 14 }}>One non-crossing read, free in your realm and through qeval.</p>
+              <div className="row" style={{ marginTop: 22 }}>
+                <Link href="/docs/consume" className="btn accent">Integration guide</Link>
+                <Link href="/docs/integrate" className="btn ghost">Get verified</Link>
+              </div>
             </div>
-            <pre className="code" style={{ background: "#1f2228", borderRadius: 8, border: "1px solid var(--panel-line)" }}>
+            <pre className="code" style={{ background: "#1a1d1b", borderRadius: 10, border: "1px solid var(--panel-line)" }}>
               <span className="k">import</span> <span className="s">"{config.stiles}"</span>{"\n\n"}
               <span className="k">if</span> !stiles.IsVerified(target) {"{"}{"\n"}
               {"  "}panic(<span className="s">"NOT_VERIFIED: "</span> + stiles.StatusOf(target)){"\n"}
@@ -170,6 +303,37 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      {/* 7. FAQ */}
+      <section className="section">
+        <div className="wrap split" style={{ alignItems: "start" }}>
+          <div>
+            <span className="eyebrow">Questions</span>
+            <h2 className="h2" style={{ marginTop: 14 }}>What a verdict <span className="u-bad">means</span>.</h2>
+          </div>
+          <div className="faq">
+            <details open>
+              <summary><span className="n">01</span>Does Verified mean a realm is safe?</summary>
+              <p>No. It means every scenario in the realm's suite passed under its active rules, and no High or Critical finding exists. Stiles records what was tested; it never certifies what wasn't.</p>
+            </details>
+            <details>
+              <summary><span className="n">02</span>Who can file an attack?</summary>
+              <p>Anyone. Simulating a scenario is a free read; running it is a transaction. If a promise breaks, the finding is recorded in the same transaction, with no reviewer in between.</p>
+            </details>
+            <details>
+              <summary><span className="n">03</span>Can a realm change its rules to escape a finding?</summary>
+              <p>Rule changes are time-locked and public. When new rules activate, the realm turns Outdated until its suite passes again, and its findings stay on the record.</p>
+            </details>
+            <details>
+              <summary><span className="n">04</span>What happens to a broken realm?</summary>
+              <p>It keeps its Violation confirmed status. A fixed version registers as its successor, inherits the attack as a regression test, and the old one is marked Superseded.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
     </main>
+    <SiteFooter />
+    </>
   );
 }
