@@ -26,13 +26,17 @@ In the video, propose right after v2 registers (about 2:05) and cut the wait wit
 Onyx's RPC sits behind Cloudflare, which sometimes answers automated requests itself; the
 deploy commands may need a retry.
 
-## Web app (Netlify)
+## Web app (Vercel)
 
-The Netlify project `stiles-gno` exists, with `apps/web/netlify.toml` as its build config and
-the chain settings for Onyx (`NEXT_PUBLIC_CHAIN_ID`, `NEXT_PUBLIC_GNO_RPC`,
-`NEXT_PUBLIC_GNOWEB`). After the Onyx deploy, set `NEXT_PUBLIC_STILES` to the deployed
-`gno.land/r/<ns>/stiles` and deploy: the build refuses to run without it, and the values are
-baked in at build time, so a change needs a new deploy.
+The Vercel project `stiles` in the `linoxbt1` workspace is linked to `linoxbt/Stiles`, builds
+`apps/web` with Node 22 and redeploys on every push to `main`
+(https://stiles-delta.vercel.app; the `-linoxbt1` aliases sit behind Vercel login). Its chain settings are Onyx (`NEXT_PUBLIC_CHAIN_ID`,
+`NEXT_PUBLIC_GNO_RPC`, `NEXT_PUBLIC_GNOWEB`); `NEXT_PUBLIC_STILES` holds the placeholder
+`gno.land/r/stilesdev/stiles` until the Onyx deploy. After it, set `NEXT_PUBLIC_STILES` to the
+deployed `gno.land/r/<ns>/stiles` and redeploy: the values are baked in at build time.
+
+`apps/web/netlify.toml` is kept for the Netlify project `stiles-gno`, which was set up but
+never deployed.
 
 ## Measured costs (local node, Dec 10)
 

@@ -106,7 +106,7 @@ the web app is not (gnoweb can carry the demo).
 - [x] Checked in a headless browser against a seeded local chain: every page renders, Simulate shows the S5 violation, no console errors
 - [x] T-W-1 (`apps/web/tests/wallet.e2e.mjs`): wallet states, rejection and a signed Run in a browser, with a stand-in for Adena whose transaction gnokey broadcasts
 - [ ] Re-check the Adena `DoContract` call shape against the live extension (needs a browser with Adena)
-- [ ] Deploy to Netlify (project `stiles-gno` is set up; needs `NEXT_PUBLIC_STILES` after the Onyx deploy)
+- [x] Deploy the web app to Vercel (project `stiles`, linked to `main`); set `NEXT_PUBLIC_STILES` after the Onyx deploy
 
 ## Phase 6 — Integration (Dec 11–12)
 
@@ -135,7 +135,7 @@ to Onyx and nothing is pushed. Measured costs: [DEPLOYMENTS.md](DEPLOYMENTS.md).
 - [x] T-E2E-1 locally (`scripts/e2e.sh`): every package deployed with addpkg on an in-memory node, then the Section 20 demo transactions in order, each verdict checked on chain
 - [x] T-E2E-2 locally: the rule change activates after 25 blocks with no Stiles transaction (OUTDATED), then RunSuite restores VERIFIED
 - [ ] Onyx: deploy, seed, measure block time and set v2's minDelay, DEPLOYMENTS.md hashes (waiting for a go-ahead)
-- [ ] Web app to Netlify (after the Onyx deploy)
+- [ ] Point the Vercel app at the Onyx realms (after the Onyx deploy)
 - [ ] First video take
 
 ## Phase 9 — Submission (Dec 15–17)
@@ -145,7 +145,7 @@ to Onyx and nothing is pushed. Measured costs: [DEPLOYMENTS.md](DEPLOYMENTS.md).
 - [x] README: what Stiles proves and doesn't, why Gno, the demo, reproduce-a-run command, layout, tests
 - [x] [docs/INTEGRATION.md](docs/INTEGRATION.md): consumer snippet, the integration contract, harness rules, rules text, scenario language, successors
 - [x] [docs/DEMO.md](docs/DEMO.md): the 3:00 runbook with all ten transactions and their gnokey fallbacks
-- [ ] Deploy to Onyx and Netlify (Phase 8), then record the video (under 3:10, every verdict with its tx hash)
+- [ ] Deploy to Onyx and repoint Vercel (Phase 8), then record the video (under 3:10, every verdict with its tx hash)
 - [ ] DoraHacks submission by the evening of Dec 17 (Lagos)
 
 ## P1, only if Phase 8 is done early

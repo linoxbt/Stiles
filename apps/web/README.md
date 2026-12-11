@@ -80,9 +80,10 @@ npm run dev                           # http://localhost:3000
   It uses the machine's Playwright and Chromium (not a project dependency, so `npm ci` stays
   small); install them with `npm i -g playwright && npx playwright install chromium` if missing.
 
-## Deploy (Netlify)
+## Deploy (Vercel)
 
-`netlify.toml` builds this directory. Set `NEXT_PUBLIC_CHAIN_ID`, `NEXT_PUBLIC_GNO_RPC`,
+The Vercel project `stiles` (workspace `linoxbt1`) builds this directory (root directory
+`apps/web`, Node 22) from `main` on every push. Set `NEXT_PUBLIC_CHAIN_ID`, `NEXT_PUBLIC_GNO_RPC`,
 `NEXT_PUBLIC_GNOWEB` and `NEXT_PUBLIC_STILES` for the target chain (see `.env.example`). A
 production build refuses to run without the chain id, RPC and Stiles path (set
 `STILES_ALLOW_DEV_DEFAULTS=1` only for a local build), and the values are baked in at build
