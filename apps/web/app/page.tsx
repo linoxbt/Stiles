@@ -19,13 +19,20 @@ export default async function Home() {
   let featuredPromises: Promise_[] = [];
   try {
     list = (await realms()).realms; // the first page: enough to pick a featured run
-    const all = list.flatMap((s) => s.runs).sort((a, b) => b.height - a.height || runNum(b.id) - runNum(a.id));
+    const all = list
+      .flatMap((s) => s.runs.map((r) => ({ ...r, realm: s.path })))
+      .sort((a, b) => b.height - a.height || runNum(b.id) - runNum(a.id));
     const pick = all.find((r) => r.verdict === "VIOLATION") ?? all[0];
     if (pick) {
-      // The featured run is one extra read: if it alone fails, the rest of the page still shows.
-      featured = await run(pick.id).catch(() => null);
-      if (featured) featuredPromises = (await promises(featured.realm).catch(() => ({ promises: [], error: "" }))).promises;
-      if (!featured) error = "The latest run (" + pick.id + ") didn't load. Refresh to try again.";
+      // The run and its realm's promises are read together. If the run alone
+      // fails, the rest of the page still shows.
+      const [r, p] = await Promise.all([
+        run(pick.id).catch(() => null),
+        promises(pick.realm).catch(() => ({ promises: [], error: "" })),
+      ]);
+      featured = r;
+      featuredPromises = r ? p.promises : [];
+      if (!r) error = "The latest run (" + pick.id + ") didn't load. Refresh to try again.";
     }
   } catch (e) {
     error = messageOf(e);

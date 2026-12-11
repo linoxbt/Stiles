@@ -10,6 +10,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { config, gnowebUrl } from "@/lib/config";
 import WalletButton from "@/components/WalletButton";
+import Sidebar from "@/components/Sidebar";
 import NavLinks from "@/components/NavLinks";
 import Logo from "@/components/Logo";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -34,11 +35,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <header className="topbar">
           <div className="wrap">
+            <Sidebar gnoweb={gnowebUrl(config.stiles)} chainId={config.chainId} />
             <Link href="/" className="brand" aria-label="Stiles home"><Logo size={30} /></Link>
             <NavLinks gnoweb={gnowebUrl(config.stiles)} />
             <div className="right">
-              <span className="chip live" title="The chain this app reads and signs for">{config.chainId}</span>
-              <ThemeToggle />
+              <span className="wide-only"><span className="chip live" title="The chain this app reads and signs for">{config.chainId}</span></span>
+              <span className="wide-only"><ThemeToggle /></span>
               <WalletButton />
             </div>
           </div>

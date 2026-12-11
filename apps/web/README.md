@@ -44,7 +44,8 @@ runs. Type is Schibsted Grotesk for headings, Hanken Grotesk for text and IBM Pl
 labels, on warm paper with a signal red and a verified green. Only the design language is
 reused: no template code, text or assets. Light and dark themes.
 
-The footer appears on the landing page only; every other page stands on its own.
+The footer appears on the landing page only; every other page stands on its own. On narrow
+screens the pages move into a slide-out sidebar opened from the menu button.
 
 ## How it reads and signs
 

@@ -1,14 +1,21 @@
 "use client";
 import { useEffect, useState } from "react";
 
+/** Flips the theme on <html>. Every toggle follows that attribute, so copies stay in step. */
 export default function ThemeToggle() {
   const [dark, setDark] = useState(false);
-  useEffect(() => { setDark(document.documentElement.dataset.theme === "dark"); }, []);
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setDark(root.dataset.theme === "dark");
+    sync();
+    const watch = new MutationObserver(sync);
+    watch.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => watch.disconnect();
+  }, []);
   function flip() {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.dataset.theme = next ? "dark" : "light";
-    try { localStorage.setItem("stiles-theme", next ? "dark" : "light"); } catch {}
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("stiles-theme", next); } catch {}
   }
   return (
     <button className="iconbtn" onClick={flip} aria-label="Toggle dark mode" title="Toggle dark mode">
