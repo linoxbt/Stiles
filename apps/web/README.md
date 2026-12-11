@@ -51,9 +51,12 @@ screens, and a panel that slides in from the right edge, from the menu button, o
 
 ## How it reads and signs
 
-Pages read the chain on the server with `vm/qeval` (`lib/gno.ts`): 3 s per attempt and up to 4 attempts on
-network errors (the public RPC sometimes hangs), a 5 s cache, and the last good answer for up to
-15 minutes when the RPC stays down. A realm page loads its sections independently, so one failed
+Pages read the chain on the server with `vm/qeval` (`lib/gno.ts`). The public Onyx RPC often hangs
+under load, and one of its nodes can lag and call a published package "not found", so each read is
+hedged: a new attempt starts every 0.7 s while earlier ones wait (4 s each, up to 8), and the first
+real answer wins. Answers are kept in Next's data cache, which on Vercel is shared by all server
+instances: fresh for 20 s, then served at once while a refresh runs in the background. If the RPC is
+down, the last answers it gave keep being served, so pages that were read before still load. A realm page loads its sections independently, so one failed
 read shows an error in that section, not a blank page. Chain errors are turned into plain
 sentences (`lib/errors.ts`). Realm paths and run and finding ids are checked before any query
 (`lib/ids.ts`); malformed ones get a 404 from `middleware.ts`.

@@ -43,6 +43,8 @@ export function readableError(raw: string): string {
   if (/insufficient fee|insufficient funds/i.test(text)) return "The account can't pay the fee.";
   if (/rejected|denied|cancel/i.test(text)) return "The signature was rejected in the wallet.";
   const panic = text.match(/panic:\s*([^\n]+)/i) ?? text.match(/VM panic[^:]*:\s*([^\n]+)/i);
-  const line = (panic ? panic[1] : text.split("\n")[0]).trim();
+  // A Tendermint error block starts "--= Error =--"; its message is in the traces.
+  const trace = text.match(/Msg Traces:\s*\n\s*\d+\s+\S+ - ([^\n]+)/);
+  const line = (panic ? panic[1] : trace ? trace[1] : text.split("\n")[0].replace(/^--= Error =--$/, "")).trim();
   return line.length > 200 ? line.slice(0, 200) + "…" : line || "The chain returned an error.";
 }
