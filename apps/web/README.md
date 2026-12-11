@@ -44,8 +44,10 @@ runs. Type is Schibsted Grotesk for headings, Hanken Grotesk for text and IBM Pl
 labels, on warm paper with a signal red and a verified green. Only the design language is
 reused: no template code, text or assets. Light and dark themes.
 
-The footer appears on the landing page only; every other page stands on its own. On narrow
-screens the pages move into a slide-out sidebar opened from the menu button.
+The landing page (`app/page.tsx`) is the only page with the footer, and it has no app
+navigation, only an "Open the app" button. Every other page lives in the `app/(app)` route
+group, whose layout adds the app header and a sidebar on the right: a fixed column on wide
+screens, and a panel that slides in from the right edge, from the menu button, on narrow ones.
 
 ## How it reads and signs
 

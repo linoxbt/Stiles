@@ -4,6 +4,7 @@ import { config, gnowebUrl } from "@/lib/config";
 import type { Promise_, RealmListItem, RunItem, RunView } from "@/lib/types";
 import { statusHeadline, statusTone } from "@/lib/status";
 import SiteFooter from "@/components/SiteFooter";
+import Topbar from "@/components/Topbar";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,7 @@ export default async function Home() {
 
   return (
     <>
+    <Topbar variant="landing" />
     <main>
       {/* 1. Hero: the sweep */}
       <section className="hero">
@@ -215,7 +217,7 @@ export default async function Home() {
               <span className="right"><span className="chip live">{config.chainId}</span></span>
             </div>
             <div className="scroll">
-              <table className="table">
+              <table className="table nowrap">
                 <thead>
                   <tr><th>Block</th><th>Run</th><th>Realm</th><th>Rules</th><th>Verdict</th></tr>
                 </thead>
