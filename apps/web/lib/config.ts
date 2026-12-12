@@ -21,7 +21,12 @@ export function gnowebUrl(pkgPath: string, page = ""): string {
 
 /** Gas each call may use, measured on an in-memory node with headroom. Run
  *  replays one scenario; RunSuite and ConfirmSuccessor replay the whole suite. */
-export const GAS: Record<string, number> = { Run: 150_000_000, RunSuite: 1_000_000_000, ConfirmSuccessor: 1_000_000_000 };
+export const GAS: Record<string, number> = {
+  Run: 150_000_000, RunSuite: 2_000_000_000, // 10 scenarios of 32 steps: 1.55B measured
+  ConfirmSuccessor: 1_000_000_000,
+  RecordLiveAudit: 300_000_000, // 100 records: ~110M measured; a slow getter costs more
+  AddToSuite: 150_000_000,
+};
 export const DEFAULT_GAS = 100_000_000;
 
 /** Onyx's minimum gas price is 1ugnot per 1,000 gas; pay exactly that. */

@@ -55,16 +55,34 @@ export function describeRecord(r: RecordItem): { tag: string; tone: Tone; title:
     case "SUITE_ADD":
       return { tag: "Suite", tone: "neutral", title: "Scenario added, suite v" + r.suiteVersion, detail: "Scenario " + short(ref) };
     case "RUN": {
-      const verdict = ref.split(" ")[1] ?? "";
+      // "run-N VERDICT evidenceHash"
+      const [, verdict = "", evidence] = ref.split(" ");
       return { tag: verdict === "VIOLATION" ? "Violation" : "Run", tone: verdictTone(verdict), title: word + " " + verdict.toLowerCase(),
-        detail: "Executed on-chain under rules v" + r.ruleVersion + ", suite v" + r.suiteVersion, href: "/runs/" + word };
+        detail: "Executed on-chain under rules v" + r.ruleVersion + ", suite v" + r.suiteVersion + (evidence ? " · evidence " + short(evidence) : ""),
+        href: "/runs/" + word };
     }
     case "FINDING": {
-      const [id, inv, sev] = ref.split(" ");
-      return { tag: "Finding", tone: "bad", title: inv + " broken (" + sev + ")", detail: id + ", confirmed under rules v" + r.ruleVersion, href: "/findings/" + id };
+      // "fnd-N INVARIANT Severity run-N evidenceHash"
+      const [id, inv, sev, run] = ref.split(" ");
+      return { tag: "Finding", tone: "bad", title: inv + " broken (" + sev + ")",
+        detail: id + ", confirmed " + (run ? "by " + run + " " : "") + "under rules v" + r.ruleVersion, href: "/findings/" + id };
     }
-    case "SUITE_PASS":
-      return { tag: "Suite pass", tone: "ok", title: "Suite " + ref, detail: "Rules v" + r.ruleVersion + ", suite v" + r.suiteVersion };
+    case "SUITE_PASS": {
+      // "PASS n/n runs id,id,... evidence digest"
+      const m = /^(PASS \S+)(?: runs (\S+) evidence (\S+))?/.exec(ref);
+      return { tag: "Suite pass", tone: "ok", title: "Suite " + (m ? m[1] : ref),
+        detail: "Rules v" + r.ruleVersion + ", suite v" + r.suiteVersion + (m?.[3] ? " · evidence " + short(m[3]) : "") };
+    }
+    case "RULES_ACTIVATED": {
+      // "vN active since block H"
+      const [v, , , , at] = ref.split(" ");
+      return { tag: "Rules", tone: "ok", title: "Rules " + v + " active", detail: at ? "Since block " + at + ", by height alone" : short(ref) };
+    }
+    case "LIVE_AUDIT": {
+      // "records a-b: k mismatch(es)"
+      const bad = !/: 0 mismatches$/.test(ref);
+      return { tag: "Audit", tone: bad ? "bad" : "ok", title: "Live audit recorded", detail: ref };
+    }
     case "SUITE_FAIL":
       return { tag: "Suite fail", tone: "bad", title: "Suite " + ref, detail: "Rules v" + r.ruleVersion + ", suite v" + r.suiteVersion };
     case "SUCCESSOR":

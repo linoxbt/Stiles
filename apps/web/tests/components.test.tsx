@@ -15,7 +15,7 @@ test("StatusBanner shows status, scope, IsVerified and the not-proof line for ev
   for (const st of statuses) {
     const scope = "Scope sentence for " + st + ".";
     const html = renderToStaticMarkup(<StatusBanner status={st} scope={scope} flags={["RULE_CHANGE_PENDING"]} />);
-    assert.match(html, new RegExp(`role="status" aria-label="Status: ${statusHeadline[st]}"`), st);
+    assert.ok(html.includes(`<span class="sr-only">Status: </span>${statusHeadline[st]}</span>`), st);
     assert.ok(html.includes(`<p class="scope">${scope}</p>`), st);
     assert.ok(html.includes("IsVerified = " + (st === "VERIFIED")), st);
     assert.ok(html.includes("Stiles never says a realm is safe"), st);

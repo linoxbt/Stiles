@@ -232,8 +232,8 @@ export const records = (path: string, from: number, limit: number) =>
 export const run = (id: string) => json<RunView | null>("RunJSON(" + gnoString(id) + ")", (t) => !isNull(t));
 export const finding = (id: string) => json<FindingView | null>("FindingJSON(" + gnoString(id) + ")", (t) => !isNull(t));
 
-/** The live audit: replays the realm's own ledger (runs the realm's getter). */
-export const auditLive = (path: string) => qevalString("AuditLive(" + gnoString(path) + ", 0, 200)");
+/** The live audit: replays the realm's own ledger from the recorded checkpoint (runs the realm's getter). */
+export const auditLive = (path: string) => qevalString("AuditLive(" + gnoString(path) + ", 0, 0)");
 
 /**
  * Free preview. Every scenario is different, so it skips the shared cache and

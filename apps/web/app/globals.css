@@ -179,6 +179,8 @@ a.entry:hover { background: color-mix(in srgb, var(--paper) 55%, var(--card)); }
 .tag.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); background: var(--warn-tint); }
 .tag.super { color: var(--super); border-color: color-mix(in srgb, var(--super) 40%, transparent); background: var(--super-tint); }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
 .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
 @media (max-width: 1000px) { .grid3, .grid4 { grid-template-columns: 1fr; } .entry { grid-template-columns: 1fr; gap: 8px; } }
 .card-link { display: flex; flex-direction: column; gap: 10px; padding: 24px 26px; text-decoration: none; }
@@ -429,5 +431,9 @@ textarea.editor { width: 100%; background: transparent; color: var(--panel-text)
 
 /* Keyboard focus is always visible. */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.field { display: block; width: 100%; margin-top: 6px; background: var(--card); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 10px; padding: 11px 13px; font-family: var(--mono); font-size: 13.5px; line-height: 1.5; resize: vertical; }
+.field:focus-visible { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent-ring); }
+.form-label { display: block; margin-top: 12px; font-size: 13px; color: var(--muted); }
+pre.wrap-lines, pre.wrap-lines span { white-space: pre-wrap; overflow-wrap: anywhere; }
 .search:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px var(--accent-ring), var(--shadow); }
 .search input:focus-visible { outline: none; }

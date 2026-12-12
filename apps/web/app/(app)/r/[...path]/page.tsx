@@ -16,6 +16,7 @@ import CodePanel from "@/components/CodePanel";
 import SideNav from "@/components/SideNav";
 import { RecordChainCheck } from "@/components/ChainCheck";
 import AutoRefresh from "@/components/AutoRefresh";
+import AdminForms from "@/components/AdminForms";
 import Freshness from "@/components/Freshness";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ type Page = (typeof PAGES)[number] | "overview";
 
 const TITLES: Record<Page, string> = {
   overview: "Overview", rules: "Rules", promises: "Promises", tests: "Tests", findings: "Findings",
-  runs: "Runs", audit: "Live audit", timeline: "Timeline", integrate: "Check it from your realm",
+  runs: "Runs", audit: "Live audit", timeline: "Timeline", integrate: "Check it from your realm", admin: "Admin actions",
 };
 
 function parse(segments: string[]): { path: string; page: Page } | null {
@@ -110,6 +111,7 @@ export default async function RealmPage({ params, searchParams }: {
     { label: "Tests", items: [{ key: "tests", label: "Suite & challenges", href: href(path, "tests") }] },
     { label: "Evidence", items: (["findings", "runs", "audit", "timeline"] as Page[]).map((p) => ({ key: p, label: TITLES[p], href: href(path, p) })) },
     { label: "Use", items: [{ key: "integrate", label: "Check it from your realm", href: href(path, "integrate") },
+      { key: "admin", label: "Admin actions", href: href(path, "admin") },
       { key: "gnoweb", label: "Open on gnoweb", href: gnowebUrl(config.stiles, "realm/" + path), external: true }] },
   ];
 
@@ -157,12 +159,16 @@ function renderPage(page: Page, s: Summary, path: string, x: Extra) {
     case "tests": return <Tests s={s} path={path} x={x} />;
     case "findings": return <Findings s={s} />;
     case "runs": return <Runs s={s} />;
-    case "audit": return <Audit path={path} x={x} />;
+    case "audit": return <Audit s={s} path={path} x={x} />;
     case "timeline": return <Timeline s={s} path={path} x={x} />;
     case "integrate": return <Integrate s={s} path={path} />;
+    case "admin": return <Admin s={s} path={path} />;
   }
 }
 
+/** Onyx makes a block about every 2.4 s (25 blocks took about 60 s). */
+const eta = (blocks: number) => { const m = Math.round((blocks * 2.4) / 60); return m < 1 ? "under a minute" : m + " min"; };
+const versionCount = (s: Summary) => s.versionCount ?? (s.versions ?? []).length;
 const promiseList = (x: Extra) => (typeof x.promises === "object" ? x.promises.promises : []);
 const promiseError = (x: Extra) => (typeof x.promises === "string" ? x.promises : x.promises?.error || "");
 
@@ -172,7 +178,7 @@ function Overview({ s, path, x }: { s: Summary; path: string; x: Extra }) {
   const ran = suite.filter((e) => e.verdict).length;
   const high = s.high ?? (s.findings ?? []).filter((f) => f.severity === "High" || f.severity === "Critical").length;
   const cards: { page: Page; label: string; num: string; text: string }[] = [
-    { page: "rules", label: "Rules", num: "v" + s.activeVersion, text: s.pending ? `v${s.pending.version} pending, activates at block ${s.pending.activateAt}` : `${(s.versions ?? []).length} version${(s.versions ?? []).length === 1 ? "" : "s"} on record` },
+    { page: "rules", label: "Rules", num: "v" + s.activeVersion, text: s.pending ? `v${s.pending.version} pending, activates at block ${s.pending.activateAt}` : `${versionCount(s)} version${versionCount(s) === 1 ? "" : "s"} on record` },
     { page: "promises", label: "Promises", num: promiseError(x) ? "?" : String(promiseList(x).length), text: promiseError(x) ? "the harness could not list them" : "invariants checked after every step" },
     { page: "tests", label: "Suite", num: ran ? `${passed}/${suite.length}` : String(suite.length), text: ran ? `passing under rules v${s.activeVersion}` : "scenarios, not run under the active rules" },
     { page: "findings", label: "Findings", num: String(s.findingCount ?? (s.findings ?? []).length), text: high ? `${high} High or Critical, permanent` : "no promise broken" },
@@ -201,6 +207,7 @@ function Overview({ s, path, x }: { s: Summary; path: string; x: Extra }) {
           <dt>Admin</dt><dd><code>{s.admin}</code>{!s.adminActed && <span className="muted small"> named by the realm; unconfirmed until this address makes an admin call</span>}</dd>
           <dt>Registered</dt><dd>block {s.registeredAt}; rule changes wait {s.minDelay} blocks</dd>
           {s.prev && <><dt>Predecessor</dt><dd><Link href={"/r/" + s.prev}><code>{s.prev}</code></Link></dd></>}
+          {!s.prev && s.claimsPrev && <><dt>Claims to succeed</dt><dd><code>{s.claimsPrev}</code> <span className="muted small">not confirmed by that realm&apos;s admin, so not a link: anyone can name any predecessor</span></dd></>}
           {s.next && <><dt>Successor</dt><dd><Link href={"/r/" + s.next}><code>{s.next}</code></Link></dd></>}
         </dl>
       </div>
@@ -234,13 +241,14 @@ function Rules({ s }: { s: Summary }) {
       {s.pending && (
         <div className="banner st-warn" style={{ marginTop: 18, display: "block" }}>
           <div className="row"><span className="dot" /><span className="word">Rules v{s.pending.version} pending</span>
-            <span className="mono small" style={{ marginLeft: "auto" }}>activates at block {s.pending.activateAt} · {blocksLeft > 0 ? `in ${blocksLeft} blocks (as of block ${s.height})` : "now"}</span></div>
+            <span className="mono small" style={{ marginLeft: "auto" }}>activates at block {s.pending.activateAt} · {blocksLeft > 0 ? `in ${blocksLeft} blocks, about ${eta(blocksLeft)} (as of block ${s.height})` : "now"}</span></div>
           <div className="diff" style={{ marginTop: 12, color: "var(--ink)" }}>
             {s.pending.diff.map((d) => { const [f, c] = d.split(/ (.+)/); return [<span key={d + "f"}>{f}</span>, <span key={d + "c"}>{c}</span>]; })}
           </div>
         </div>
       )}
       <div className="eyebrow" style={{ marginTop: 32 }}>History</div>
+      {versionCount(s) > (s.versions ?? []).length && <p className="small muted">The newest {(s.versions ?? []).length} of {versionCount(s)} versions; <code>RulesText(path, v)</code> reads any of them.</p>}
       <div className="card scroll" style={{ marginTop: 10 }}>
         <table className="table">
           <thead><tr><th>Version</th><th>Rules</th><th>Proposed</th><th>Activates</th><th>State</th></tr></thead>
@@ -268,7 +276,7 @@ function PromiseList({ s, x }: { s: Summary; x: Extra }) {
           </div>
         ))}
       </div>
-      <p className="small muted" style={{ marginTop: 16 }}>Declared by the harness <a href={gnowebUrl(s.harness ?? "")}><code>{s.harness}</code></a>; <code>RULES-REPRODUCE</code> is added by Stiles.</p>
+      <p className="small muted" style={{ marginTop: 16 }}>Declared by the harness <a href={gnowebUrl(s.harness ?? "")}><code>{s.harness}</code></a>{typeof x.promises === "object" && x.promises.ruleVersion ? <>, as Stiles last listed them under rules v{x.promises.ruleVersion}</> : null}; <code>RULES-REPRODUCE</code> is added by Stiles.</p>
     </div>
   );
 }
@@ -350,22 +358,35 @@ function Runs({ s }: { s: Summary }) {
   );
 }
 
-function Audit({ path, x }: { path: string; x: Extra }) {
+function Audit({ s, path, x }: { s: Summary; path: string; x: Extra }) {
   const text = x.audit ?? "";
-  const lines = text.split("\n");
+  const rec = s.audit;
   return (
     <div>
-      <p className="lead" style={{ marginTop: 0 }}>The production ledger, read through the realm's own getter and replayed against the rule version active at each record's height. Free and read-only.</p>
+      <p className="lead" style={{ marginTop: 0 }}>The production ledger, read through the realm&apos;s own getter and replayed against the rule version active at each record&apos;s height. Each record must also carry the next sequence number, so the getter can&apos;t skip or reorder records.</p>
+      <div className="eyebrow" style={{ marginTop: 24 }}>On the record</div>
+      {rec ? (
+        <div className={"banner " + (rec.mismatches ? "st-bad" : "st-ok")} style={{ marginTop: 10, display: "block" }}>
+          <div className="row"><span className="dot" /><span className="word">Records 1-{rec.records}: {rec.mismatches} mismatch{rec.mismatches === 1 ? "" : "es"}</span>
+            <span className="mono small" style={{ marginLeft: "auto" }}>saved at block {rec.height}</span></div>
+          {rec.first.length > 0 && <pre className="code small wrap-lines" style={{ marginTop: 10 }}>{rec.first.join("\n")}{rec.mismatches > rec.first.length ? `\n...and ${rec.mismatches - rec.first.length} more` : ""}</pre>}
+        </div>
+      ) : <p className="muted" style={{ marginTop: 8 }}>No audit saved yet. Anyone can save one; it then appears in the timeline as a hash-linked record.</p>}
+      <div style={{ marginTop: 14 }}>
+        <SignAction label={rec ? "Save the next records on the record" : "Save the audit on the record"} pkgPath={config.stiles} func="RecordLiveAudit" args={[path]} />
+        <p className="small muted" style={{ marginTop: 6 }}>Each call audits up to 100 more records and costs gas; the realm&apos;s getter runs inside your transaction.</p>
+      </div>
+      <div className="eyebrow" style={{ marginTop: 28 }}>Since then, replayed now</div>
       {x.auditError ? <p className="error" role="alert">The live audit could not run: {x.auditError}</p> : (
-        <div style={{ marginTop: 16 }}>
-          <CodePanel label="AuditLive" copy={`gnokey query vm/qeval -remote ${config.rpc} -data ${shellQuote(`${config.stiles}.AuditLive(${gnoQuoted(path)}, 0, 200)`)}`}>
-            <pre className="code">{lines.map((l, i) => (
-              <span key={i}><span className={i === 0 && l.includes("no mismatches") ? "" : "s"}>{l}</span>{"\n"}</span>
+        <div style={{ marginTop: 10 }}>
+          <CodePanel label="AuditLive" copy={`gnokey query vm/qeval -remote ${config.rpc} -data ${shellQuote(`${config.stiles}.AuditLive(${gnoQuoted(path)}, 0, 0)`)}`}>
+            <pre className="code wrap-lines">{text.split("\n").map((l, i) => (
+              <span key={i}><span className={/(^seq |[1-9]\d* mismatch|^not audited)/.test(l.trim()) ? "s" : ""}>{l}</span>{"\n"}</span>
             ))}</pre>
           </CodePanel>
         </div>
       )}
-      <p className="small muted" style={{ marginTop: 12 }}>It proves the ledger is consistent with the published rules, for the first 200 records. A dishonest getter could still lie about its own ledger.</p>
+      <p className="small muted" style={{ marginTop: 12 }}>Free and read-only: it starts from the saved checkpoint and replays up to 100 further records. It proves the ledger is consistent with the published rules; a dishonest getter could still lie about its own ledger.</p>
     </div>
   );
 }
@@ -411,6 +432,16 @@ function Integrate({ s, path }: { s: Summary; path: string }) {
         </CodePanel>
       </div>
       <p className="small muted" style={{ marginTop: 12 }}>Today that returns <span className={"tag " + statusTone[s.status]}>{s.status}</span>. <Link className="link-accent" href="/docs/consume">All reads →</Link></p>
+    </div>
+  );
+}
+
+function Admin({ s, path }: { s: Summary; path: string }) {
+  return (
+    <div>
+      <p className="lead" style={{ marginTop: 0 }}>What this realm&apos;s admin can change. Stiles accepts these only as a direct call from <code>{s.admin}</code>, so anyone else&apos;s wallet will be refused with <code>ERR_NOT_ADMIN</code>.</p>
+      <AdminForms path={path} pending={s.pending ?? null} minDelay={s.minDelay ?? 0} activeRules={s.rules ?? ""} />
+      <p className="small muted" style={{ marginTop: 20 }}>Every change is written to the hash-linked timeline. A rule change waits {s.minDelay} blocks in public before it applies.</p>
     </div>
   );
 }

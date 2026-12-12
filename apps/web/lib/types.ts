@@ -22,7 +22,8 @@ export interface RecordItem {
   ruleVersion: number; suiteVersion: number;
 }
 export interface Promise_ { id: string; severity: string; desc: string }
-export interface Promises { promises: Promise_[]; error: string }
+export interface Promises { promises: Promise_[]; ruleVersion?: number; error: string }
+export interface AuditRecord { records: number; mismatches: number; first: string[]; height: number }
 export interface RecordPage { total: number; records: RecordItem[] }
 export interface FindingView {
   finding: FindingItem; realm: string; engine: string; harness: string; scenarioText: string; confirmedAt: number; next: string;
@@ -40,11 +41,13 @@ export interface Summary {
   adminActed?: boolean;
   registeredAt?: number;
   minDelay?: number;
-  prev?: string;
+  prev?: string;        // confirmed by the predecessor's admin
+  claimsPrev?: string;  // what the realm named, confirmed or not
   next?: string;
   activeVersion?: number;
   rules?: string;
-  versions?: Version[];
+  versions?: Version[];      // the newest 20
+  versionCount?: number;
   pending?: { version: number; activateAt: number; diff: string[] } | null;
   suiteVersion?: number;
   suite?: SuiteItem[];
@@ -56,6 +59,8 @@ export interface Summary {
   runs?: RunItem[];
   recordCount?: number;
   records?: RecordItem[];
+  audit?: AuditRecord | null;
+  verifiedSince?: number;
 }
 
 export interface RunView {
