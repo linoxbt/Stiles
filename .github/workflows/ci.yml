@@ -13,7 +13,7 @@ env:
 
 jobs:
   gno:
-    name: Gno packages (fmt, lint, tests) and the end-to-end demo
+    name: Gno packages (fmt, lint, tests), the end-to-end demo and the spikes
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -34,6 +34,8 @@ jobs:
         run: GNO_SRC="$PWD/tools/gno" ./scripts/test.sh
       - name: End-to-end demo on an in-memory node (scripts/e2e.sh)
         run: GNO_SRC="$PWD/tools/gno" ./scripts/e2e.sh
+      - name: Phase 0 spikes (scripts/spikes.sh)
+        run: GNO_SRC="$PWD/tools/gno" ./scripts/spikes.sh
 
   web:
     name: Web app (typecheck, tests, build)

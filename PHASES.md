@@ -120,15 +120,14 @@ the web app is not (gnoweb can carry the demo).
 
 **Done Dec 7.** Results in [SECURITY.md](SECURITY.md).
 
-- [x] T-ST-16 (gas): the cap-limited worst case (10 scenarios × 32 steps in one RunSuite) costs 742M gas and 54 KB storage (870M after the Dec 10 audit fixes), under the 1B gas the app and scripts send for RunSuite
+- [x] T-ST-16 (gas): the cap-limited worst case (10 scenarios × 32 steps in one RunSuite) costs 742M gas and 54 KB storage (870M after the Dec 10 audit fixes), under the 2B gas the app sends for RunSuite
 - [x] T-ST-17 (state fuzz): 300 random scenarios × 2 engines; Simulate never writes, Run appends exactly its records, the chain verifies, v2 never breaks a promise
 - [x] Review against the Gno security guide checklist, including hypothesis (C): harness code runs under Stiles' authority but can't reach its state or forge its events
 - [x] Fresh-eyes review notes and known limits recorded
 
 ## Phase 8 — Deployment (Dec 13–14)
 
-**Local part done Dec 7.** Per the instruction to keep everything local, nothing is deployed
-to Onyx and nothing is pushed. Measured costs: [DEPLOYMENTS.md](DEPLOYMENTS.md).
+**Local part done Dec 7; Onyx Dec 11.** Measured costs and hashes: [DEPLOYMENTS.md](DEPLOYMENTS.md).
 
 - [x] `scripts/deploy.sh`: namespace rewrite into `build/`, addpkg in dependency order (dry run unless `GO=1`)
 - [x] `scripts/seed.sh`: idempotent v1 registration and S1–S6 (dry run unless `GO=1`)
@@ -136,6 +135,8 @@ to Onyx and nothing is pushed. Measured costs: [DEPLOYMENTS.md](DEPLOYMENTS.md).
 - [x] T-E2E-2 locally: the rule change activates after 25 blocks with no Stiles transaction (OUTDATED), then RunSuite restores VERIFIED
 - [x] Onyx: deploy, seed, demo transactions and DEPLOYMENTS.md hashes (Dec 11, namespace g163mv…h2yv)
 - [x] Point the Vercel app at the Onyx realms
+- [x] Dec 12: fixes from the second audit (lineage, evidence-bound records, confirmed predecessors, saved live audits, incremental scoring) published under a second namespace
+- [ ] Dec 12 deployment enabled by an Onyx approver (the chain now parks new packages), then seeded, replayed with two keys and pointed to by Vercel
 - [ ] First video take
 
 ## Phase 9 — Submission (Dec 15–17)
@@ -150,4 +151,4 @@ to Onyx and nothing is pushed. Measured costs: [DEPLOYMENTS.md](DEPLOYMENTS.md).
 
 ## P1, only if Phase 8 is done early
 
-Runner fuzzer, Tier B bundles, binding check, Note, CancelRules, RecordLiveAudit.
+Runner fuzzer, Tier B bundles, binding check, Note. (CancelRules and RecordLiveAudit were built.)
