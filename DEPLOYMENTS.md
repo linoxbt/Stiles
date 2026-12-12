@@ -17,6 +17,12 @@ gnokey query params/vm:p:code_submission_policy -remote https://rpc.onyx.testnet
 gnokey query vm/qinertpaths -data gno.land/r/g1hwq96k2m4ault3ncptcfwxj4rphkqfxtl3ap32 -remote https://rpc.onyx.testnets.gno.land:443
 ```
 
+The parked packages are from commit `58879a4`; the final review's fixes (commit `d4c6110`)
+changed `r/stiles` and both Tavern Points engines and realms. Under the inert policy the
+original submitter may replace a parked package, so before asking an approver to enable them,
+resubmit (no storage deposit is charged until a package is enabled):
+`NS=g1hwq96k2m4ault3ncptcfwxj4rphkqfxtl3ap32 KEY=stiles-admin2 GO=1 ./scripts/deploy.sh`.
+
 Once they are enabled: run `NS=g1hwq96k2m4ault3ncptcfwxj4rphkqfxtl3ap32 KEY=stiles-admin2 GO=1 ./scripts/seed.sh`,
 replay the demo (`docs/DEMO.md`), set `NEXT_PUBLIC_STILES` on Vercel to
 `gno.land/r/g1hwq96k2m4ault3ncptcfwxj4rphkqfxtl3ap32/stiles` and redeploy. The web app reads
