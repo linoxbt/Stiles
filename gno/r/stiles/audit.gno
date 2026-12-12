@@ -5,6 +5,7 @@ import (
 	"chain/runtime"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"gno.land/p/stilesdev/stiles/rules"
 )
@@ -164,7 +165,7 @@ func RecordLiveAudit(cur realm, path string) string {
 	st.Mismatches += len(notes)
 	for _, nt := range notes {
 		if len(st.First) < maxAuditNotes {
-			st.First = append(st.First, clean(nt.Line))
+			st.First = append(st.First, auditLine(nt.Line))
 		}
 	}
 	st.At = runtime.ChainHeight()
@@ -185,4 +186,29 @@ func versionAt(r *Realm, h int64) int {
 		}
 	}
 	return 1
+}
+
+// maxAuditLine bounds a saved mismatch note: it quotes the audited realm's
+// own ledger (actors, ops), which the caller of RecordLiveAudit pays to store.
+const maxAuditLine = 200
+
+// auditLine is a mismatch note fit to store: one line of printable text
+// (control characters become spaces), at most maxAuditLine bytes plus "...".
+func auditLine(s string) string {
+	var b strings.Builder
+	for _, c := range clean(s) {
+		if c < 0x20 || c == 0x7f {
+			c = ' '
+		}
+		b.WriteRune(c)
+	}
+	out := b.String()
+	if len(out) <= maxAuditLine {
+		return out
+	}
+	cut := maxAuditLine
+	for cut > 0 && !utf8.RuneStart(out[cut]) {
+		cut--
+	}
+	return out[:cut] + "..."
 }

@@ -20,8 +20,8 @@ const (
 // string lines, and two global lists locate run and finding IDs.
 //
 // Every list is chunked (see lines): appending rewrites one chunk of at most
-// chunkSize lines plus a short header array, never the whole history, so the
-// cost of a write does not grow with the number of earlier runs.
+// chunkSize lines plus a header array 1/32 the size of the list, never the
+// whole history, so the cost of a write grows only slowly with earlier runs.
 var (
 	realms  avl.Tree // path -> *Realm
 	runLoc  lines    // line n-1 = "path|index" for run-<n>

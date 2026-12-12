@@ -130,8 +130,8 @@ func (e *Engine) AccountCount() int { return e.accounts.Size() }
 func (e *Engine) Budget() (total, left int64) { return e.budget, e.budgetLeft }
 
 // The log is stored in chunks of chunkSize records: appending rewrites one
-// chunk, never the whole history, so an action costs the same at record 10
-// and at record 100,000.
+// chunk and the small list of chunks, not the whole history, so an action's
+// cost grows only slowly with the log (measured: 10M gas at record 1, 18M at 400).
 const chunkSize = 32
 
 func (e *Engine) record(actor address, kind, nonce string, h int64, v int, pts int64) rules.ActionRecord {

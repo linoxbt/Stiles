@@ -137,12 +137,17 @@ func ConfirmSuccessor(cur realm, prevPath, nextPath string) {
 		}
 		required = append(required, ce)
 	}
+	// One required scenario per broken invariant: an invariant the line broke
+	// before keeps the scenario that first broke it. So the required set never
+	// outgrows the invariants (at most 9 plus RULES-REPRODUCE, which is
+	// MaxSuite) and a long line can always be extended.
 	broken := append([]string{}, p.brokenIDs...)
 	for _, fi := range p.regress {
 		f := decodeFinding(p.Path, p.findings.at(fi))
-		if !contains(broken, f.Invariant) {
-			broken = append(broken, f.Invariant)
+		if contains(broken, f.Invariant) {
+			continue
 		}
+		broken = append(broken, f.Invariant)
 		if hasEntry(required, f.Scenario) {
 			continue
 		}

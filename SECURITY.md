@@ -65,12 +65,15 @@ realm's page down [`TestAuditRenderAbortsOnLedger`].
   succeed" [`TestPredecessorNeedsConfirmation`, `TestAuditSquatterPredecessor`,
   `TestAuditUnconfirmedPredecessorShown`].
 - Regressions follow the whole line, not one generation: a successor inherits every regression
-  its predecessor was required to keep, plus one per invariant broken on the predecessor, so a
-  bug fixed in v2 can't quietly return in v3 [`TestLineageKeepsRegressions`,
-  `TestAuditSecondGenerationDodge`]. The successor's harness must still check every broken
-  invariant, or the link is refused with `ERR_MISSING_INVARIANT`. A harness has at most 9
-  invariants, so the regressions always fit an empty suite (10) and filing more findings can't
-  block the link [`TestSuccessorCannotBeBlockedByFindings`, `TestRegressionsFitAnEmptySuite`].
+  its predecessor was required to keep, plus one for each invariant first broken on the
+  predecessor, so a bug fixed in v2 can't quietly return in v3 [`TestLineageKeepsRegressions`,
+  `TestAuditSecondGenerationDodge`]. An invariant the line already broke keeps the scenario that
+  first broke it, so there is at most one required scenario per invariant: with at most 9
+  invariants plus RULES-REPRODUCE, the regressions always fit an empty suite (10), however long
+  the line, and filing more findings can't block a link [`TestLineNeverOutgrowsItsSuite`,
+  `TestSuccessorCannotBeBlockedByFindings`, `TestRegressionsFitAnEmptySuite`]. The successor's
+  harness must still declare every broken invariant, or the link is refused with
+  `ERR_MISSING_INVARIANT`; that its Check is meaningful is the honest-harness assumption below.
   A link that would drop a regression because the successor's suite is full is refused with
   `ERR_SUITE_FULL` [`TestInheritanceNeedsRoom`]; confirm a successor before adding to its suite.
 - A realm's promises are listed once, at registration and when a rule version activates, and
@@ -79,7 +82,7 @@ realm's page down [`TestAuditRenderAbortsOnLedger`].
   hash chain binds the trace and not just the verdict [`TestAuditRecordsDoNotBindEvidence`].
   A rule version's activation is itself a record (`RULES_ACTIVATED`) [`TestActivationIsRecorded`].
 - Declared engine and harness paths must be plain `gno.land/p/<ns>/<name>` paths (a-z, 0-9,
-  `_`), so they can't carry markup, newlines or another host into pages and links
+  `_`, `-`), so they can't carry markup, newlines or another host into pages and links
   [`TestRegisterGuards`]. The web app links only such paths.
 - Reads stay bounded: `RealmsJSON(from, limit)` and `FindingIDsPage(from, limit)` page at 50,
   realm pages and `SummaryJSON` show the newest 50 findings and 20 rule versions with the
@@ -125,7 +128,8 @@ realm's page down [`TestAuditRenderAbortsOnLedger`].
   in-memory node, a Run costs 20.8M gas on a fresh realm and 26.1M after 300 earlier runs.
 - One live audit reads at most 100 ledger records (200 records measured 175–218M gas, at the
   200M query limit). The free `AuditLive` continues from the saved checkpoint, so a long ledger
-  needs repeated `RecordLiveAudit` calls; the page says where the audit stopped. Scoring is
+  needs repeated `RecordLiveAudit` calls; the page says where the audit stopped. Saved mismatch
+  notes quote the realm's own ledger, so each is cut to 200 bytes of printable text. Scoring is
   incremental (O(n log n) per pass).
 - `tavernpoints` takes its admin from the `addpkg` origin. Test runners load realms without an
   origin, so there the first direct user call to `RegisterWithStiles` becomes admin; that

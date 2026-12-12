@@ -97,7 +97,7 @@ func Render(path string) string {
 	b.WriteString("Budget: " + strconv.FormatInt(left, 10) + " of " + strconv.FormatInt(total, 10) + " credits left.\n\n")
 	page := 1
 	if strings.HasPrefix(path, "page/") {
-		if n, err := strconv.Atoi(path[len("page/"):]); err == nil && n > 1 {
+		if n, err := strconv.Atoi(path[len("page/"):]); err == nil && n > 1 && n <= eng.AccountCount()/MaxPatronsShown+1 {
 			page = n
 		}
 	}

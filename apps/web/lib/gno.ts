@@ -26,8 +26,6 @@ const LIVE_MS = 5_000;
 // When the RPC can't be reached, the last good answer (up to 15 min old) is
 // served and the page labels it stale.
 const STALE_MS = 15 * 60_000;
-// Answers that can't change (a run or finding that exists) stay longer in memory.
-const IMMUTABLE_MS = 10 * 60_000;
 
 /** A failed attempt worth retrying: a lagging node or an unreachable RPC. */
 class Transient extends Error {}
@@ -131,7 +129,7 @@ function unreachable(): ChainError {
   return new ChainError("The chain's RPC at " + config.rpc + " did not answer. Try again in a moment.");
 }
 
-async function load(path: string, data: string, maxAge: number, keep: (t: string) => boolean): Promise<Answer & { stale: boolean }> {
+async function load(path: string, data: string, maxAge: number): Promise<Answer & { stale: boolean }> {
   const key = path + "\n" + data;
   let cached: Answer | null = null;
   let tried = false;
@@ -144,7 +142,7 @@ async function load(path: string, data: string, maxAge: number, keep: (t: string
     tried = !(e instanceof Error && /incrementalCache missing/.test(e.message));
   }
   const age = (a: Answer) => Date.now() - a.at;
-  if (cached && (age(cached) <= maxAge || (keep(cached.text) && maxAge === Infinity))) {
+  if (cached && age(cached) <= maxAge) {
     remember(key, cached);
     return { ...cached, stale: false };
   }
@@ -166,18 +164,19 @@ async function load(path: string, data: string, maxAge: number, keep: (t: string
 
 /**
  * One abci_query, at most maxAge old unless the RPC is down (then the answer
- * is marked stale). keep(text) marks answers that can never change.
+ * is marked stale).
  */
-async function abciQuery(path: string, data: string, opts: { maxAge?: number; keep?: (t: string) => boolean } = {}): Promise<Answer & { stale: boolean }> {
-  const keep = opts.keep ?? (() => false);
+async function abciQuery(path: string, data: string, opts: { maxAge?: number } = {}): Promise<Answer & { stale: boolean }> {
   const maxAge = Math.min(opts.maxAge ?? LIVE_MS, (await wantsFresh()) ? 0 : Infinity);
   const key = path + "\n" + data;
   const hit = memo.get(key);
   if (hit && Date.now() - hit.at < Math.min(hit.ttl, maxAge === 0 ? 1_000 : maxAge)) return hit.value;
-  const value = load(path, data, maxAge, keep);
+  const value = load(path, data, maxAge);
   const entry = { at: Date.now(), ttl: LIVE_MS, value };
   memo.set(key, entry);
-  value.then((a) => { if (a.stale) entry.ttl = LIVE_MS; else if (keep(a.text)) entry.ttl = IMMUTABLE_MS; }, () => memo.delete(key));
+  // A fresh answer stays good until LIVE_MS after it was read on chain (the
+  // data cache may hand back one that is already a few seconds old).
+  value.then((a) => { if (!a.stale) entry.ttl = Math.max(0, a.at + LIVE_MS - entry.at); }, () => memo.delete(key));
   if (memo.size > 500) for (const [k, v] of memo) if (Date.now() - v.at >= v.ttl) memo.delete(k);
   return value;
 }
@@ -210,10 +209,8 @@ export function freshnessOf(v: unknown): Freshness | undefined {
   return v && typeof v === "object" ? meta.get(v) : undefined;
 }
 
-const isNull = (t: string) => /^\("null" string\)/.test(t);
-
-async function json<T>(expr: string, keep?: (t: string) => boolean): Promise<T> {
-  const a = await abciQuery("vm/qeval", config.stiles + "." + expr, { keep });
+async function json<T>(expr: string): Promise<T> {
+  const a = await abciQuery("vm/qeval", config.stiles + "." + expr);
   const v = JSON.parse(parseString(a.text)) as T;
   if (v && typeof v === "object") meta.set(v, { at: a.at, stale: a.stale });
   return v;
@@ -228,9 +225,9 @@ export const promises = (path: string) => json<Promises>("PromisesJSON(" + gnoSt
 /** Records [from, from+limit), oldest first. */
 export const records = (path: string, from: number, limit: number) =>
   json<RecordPage>(`RecordsJSON(${gnoString(path)}, ${Math.max(1, from | 0)}, ${Math.min(100, Math.max(1, limit | 0))})`);
-/** A run never changes once it exists, so only a missing run is re-read. */
-export const run = (id: string) => json<RunView | null>("RunJSON(" + gnoString(id) + ")", (t) => !isNull(t));
-export const finding = (id: string) => json<FindingView | null>("FindingJSON(" + gnoString(id) + ")", (t) => !isNull(t));
+/** A run's trace never changes, but RunJSON also reports the realm's active rules and FindingJSON its successor, so both are read like live data. */
+export const run = (id: string) => json<RunView | null>("RunJSON(" + gnoString(id) + ")");
+export const finding = (id: string) => json<FindingView | null>("FindingJSON(" + gnoString(id) + ")");
 
 /** The live audit: replays the realm's own ledger from the recorded checkpoint (runs the realm's getter). */
 export const auditLive = (path: string) => qevalString("AuditLive(" + gnoString(path) + ", 0, 0)");
