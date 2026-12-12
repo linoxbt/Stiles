@@ -2,7 +2,7 @@
 // chain errors are not, and the last good answer covers an outage.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { qeval, summary, freshnessOf, ChainError } from "../lib/gno";
+import { qeval, summary, run, freshnessOf, ChainError } from "../lib/gno";
 
 const answer = (text: string) =>
   new Response(JSON.stringify({ result: { response: { ResponseBase: { Data: Buffer.from(text).toString("base64") } } } }));
@@ -99,4 +99,19 @@ test("a status is never served from memory when it is more than 5 s old", async 
 test("with no earlier answer, an outage is a clear error", async () => {
   mockFetch([down]);
   await assert.rejects(qeval("NeverSeenProbe()"), /did not answer/);
+});
+
+test("a run is re-read like live data (its active rules change), and an outage serves the last answer, marked stale", async () => {
+  mockFetch([() => answer(quoted('{"id":"run-7","activeVersion":1}'))]);
+  assert.equal((await run("run-7"))?.activeVersion, 1);
+  await new Promise((r) => setTimeout(r, 5_100));
+  mockFetch([() => answer(quoted('{"id":"run-7","activeVersion":2}'))]);
+  const fresh = await run("run-7");
+  assert.equal(fresh?.activeVersion, 2, "not held as immutable");
+  assert.equal(freshnessOf(fresh)?.stale, false);
+  await new Promise((r) => setTimeout(r, 5_100));
+  mockFetch([down]);
+  const old = await run("run-7");
+  assert.equal(old?.activeVersion, 2);
+  assert.equal(freshnessOf(old)?.stale, true);
 });

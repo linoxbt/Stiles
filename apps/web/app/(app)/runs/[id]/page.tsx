@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import AutoRefresh from "@/components/AutoRefresh";
-import { messageOf, run } from "@/lib/gno";
+import { freshnessOf, messageOf, run } from "@/lib/gno";
+import Freshness from "@/components/Freshness";
 import { RUN_RE } from "@/lib/ids";
 import { gnoQuoted, shellQuote } from "@/lib/qeval";
 import { config, gnowebUrl } from "@/lib/config";
@@ -52,6 +53,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
           <div>
             <div className="eyebrow">Run evidence · rules v{r.ruleVersion} · suite v{r.suiteVersion}</div>
             <h1 className="title" style={{ margin: "10px 0 18px" }}>{r.id}</h1>
+            {freshnessOf(r)?.stale && <Freshness f={freshnessOf(r)} />}
             <div className={"banner " + (bad ? "st-bad" : "st-ok")}>
               <span className="dot" />
               <span className="word">{bad ? `${r.invariant} broken at step ${r.firstFailStep + 1}` : "Every promise held"}</span>

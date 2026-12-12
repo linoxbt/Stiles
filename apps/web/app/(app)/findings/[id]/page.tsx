@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import AutoRefresh from "@/components/AutoRefresh";
-import { finding, messageOf } from "@/lib/gno";
+import { finding, freshnessOf, messageOf } from "@/lib/gno";
+import Freshness from "@/components/Freshness";
 import { FINDING_RE } from "@/lib/ids";
 import { config, gnowebUrl } from "@/lib/config";
 import CodePanel from "@/components/CodePanel";
@@ -49,6 +50,7 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
             <Link href={"/r/" + v.realm + "/-/findings"}>Findings</Link><span>/</span><span>{f.id}</span>
           </div>
           <h1 className="title" style={{ margin: "12px 0 18px" }}>{f.invariant} broken</h1>
+          {freshnessOf(v)?.stale && <Freshness f={freshnessOf(v)} />}
           <div className="banner st-bad">
             <span className="dot" /><span className="word">{f.severity} finding · {f.id}</span>
             <span className={"tag side " + sevTone(f.severity)}>{f.severity}</span>

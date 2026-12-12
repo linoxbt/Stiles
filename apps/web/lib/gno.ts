@@ -129,7 +129,7 @@ function unreachable(): ChainError {
   return new ChainError("The chain's RPC at " + config.rpc + " did not answer. Try again in a moment.");
 }
 
-async function load(path: string, data: string, maxAge: number): Promise<Answer & { stale: boolean }> {
+async function load(path: string, data: string, maxAge: number, staleMs: number): Promise<Answer & { stale: boolean }> {
   const key = path + "\n" + data;
   let cached: Answer | null = null;
   let tried = false;
@@ -158,20 +158,20 @@ async function load(path: string, data: string, maxAge: number): Promise<Answer 
   console.error("[stiles] RPC unreachable:", config.rpc);
   const mem = lastGood.get(key);
   const old = [cached, mem].filter((a): a is Answer => !!a).sort((a, b) => b.at - a.at)[0];
-  if (old && age(old) < STALE_MS) return { ...old, stale: true };
+  if (old && age(old) < staleMs) return { ...old, stale: true };
   throw unreachable();
 }
 
 /**
  * One abci_query, at most maxAge old unless the RPC is down (then the answer
- * is marked stale).
+ * is marked stale). staleMs bounds how old that fallback may be.
  */
-async function abciQuery(path: string, data: string, opts: { maxAge?: number } = {}): Promise<Answer & { stale: boolean }> {
+async function abciQuery(path: string, data: string, opts: { maxAge?: number; staleMs?: number } = {}): Promise<Answer & { stale: boolean }> {
   const maxAge = Math.min(opts.maxAge ?? LIVE_MS, (await wantsFresh()) ? 0 : Infinity);
   const key = path + "\n" + data;
   const hit = memo.get(key);
   if (hit && Date.now() - hit.at < Math.min(hit.ttl, maxAge === 0 ? 1_000 : maxAge)) return hit.value;
-  const value = load(path, data, maxAge);
+  const value = load(path, data, maxAge, opts.staleMs ?? STALE_MS);
   const entry = { at: Date.now(), ttl: LIVE_MS, value };
   memo.set(key, entry);
   // A fresh answer stays good until LIVE_MS after it was read on chain (the
@@ -209,8 +209,8 @@ export function freshnessOf(v: unknown): Freshness | undefined {
   return v && typeof v === "object" ? meta.get(v) : undefined;
 }
 
-async function json<T>(expr: string): Promise<T> {
-  const a = await abciQuery("vm/qeval", config.stiles + "." + expr);
+async function json<T>(expr: string, staleMs?: number): Promise<T> {
+  const a = await abciQuery("vm/qeval", config.stiles + "." + expr, { staleMs });
   const v = JSON.parse(parseString(a.text)) as T;
   if (v && typeof v === "object") meta.set(v, { at: a.at, stale: a.stale });
   return v;
@@ -225,9 +225,13 @@ export const promises = (path: string) => json<Promises>("PromisesJSON(" + gnoSt
 /** Records [from, from+limit), oldest first. */
 export const records = (path: string, from: number, limit: number) =>
   json<RecordPage>(`RecordsJSON(${gnoString(path)}, ${Math.max(1, from | 0)}, ${Math.min(100, Math.max(1, limit | 0))})`);
-/** A run's trace never changes, but RunJSON also reports the realm's active rules and FindingJSON its successor, so both are read like live data. */
-export const run = (id: string) => json<RunView | null>("RunJSON(" + gnoString(id) + ")");
-export const finding = (id: string) => json<FindingView | null>("FindingJSON(" + gnoString(id) + ")");
+/**
+ * A run's trace never changes, but RunJSON also reports the realm's active
+ * rules and FindingJSON its successor, so both are read like live data. In an
+ * outage any earlier answer is shown (labelled stale): the evidence is the same.
+ */
+export const run = (id: string) => json<RunView | null>("RunJSON(" + gnoString(id) + ")", Infinity);
+export const finding = (id: string) => json<FindingView | null>("FindingJSON(" + gnoString(id) + ")", Infinity);
 
 /** The live audit: replays the realm's own ledger from the recorded checkpoint (runs the realm's getter). */
 export const auditLive = (path: string) => qevalString("AuditLive(" + gnoString(path) + ", 0, 0)");
