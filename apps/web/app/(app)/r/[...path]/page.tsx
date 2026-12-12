@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PATH_RE, REALM_PAGES } from "@/lib/ids";
-import { auditLive, messageOf, promises, records, summary } from "@/lib/gno";
+import { auditLive, freshnessOf, messageOf, promises, records, summary } from "@/lib/gno";
 import { config, gnowebUrl } from "@/lib/config";
 import { gnoQuoted, shellQuote } from "@/lib/qeval";
 import type { Promises, RecordPage, Summary } from "@/lib/types";
 import { statusHeadline, statusTone, verdictTone } from "@/lib/status";
 import StatusBanner from "@/components/StatusBanner";
 import ScenarioComposer from "@/components/ScenarioComposer";
+import SuiteRunner from "@/components/SuiteRunner";
 import SignAction from "@/components/SignAction";
 import RecordRows from "@/components/RecordRows";
 import RunBars from "@/components/RunBars";
@@ -15,6 +16,7 @@ import CodePanel from "@/components/CodePanel";
 import SideNav from "@/components/SideNav";
 import { RecordChainCheck } from "@/components/ChainCheck";
 import AutoRefresh from "@/components/AutoRefresh";
+import Freshness from "@/components/Freshness";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +43,13 @@ function parse(segments: string[]): { path: string; page: Page } | null {
 /** Optional data a page needs beyond the summary; each read fails on its own. */
 type Extra = { promises?: Promises | string; audit?: string; auditError?: string; page?: RecordPage | string; from?: number };
 const PAGE_SIZE = 25;
+
+export async function generateMetadata({ params }: { params: Promise<{ path: string[] }> }) {
+  const parsed = parse((await params).path);
+  if (!parsed) return { title: "Not found" };
+  const name = parsed.path.replace(/^gno\.land\/r\/[^/]+\//, "");
+  return { title: parsed.page === "overview" ? name : TITLES[parsed.page] + " · " + name };
+}
 
 const href = (path: string, page: Page) => "/r/" + path + (page === "overview" ? "" : "/-/" + page);
 const sevTone = (s: string) => (s === "Critical" || s === "High" ? "bad" : s === "Medium" ? "warn" : "neutral");
@@ -116,14 +125,19 @@ export default async function RealmPage({ params, searchParams }: {
             <>
               <h1 className="title" style={{ margin: "12px 0 6px" }}>{name}</h1>
               <p className="mono small muted" style={{ margin: "0 0 24px" }}>{path}</p>
-              <StatusBanner status={s.status} scope={s.scope} flags={s.flags} side={<span className="mono small">block {s.height}</span>} />
+              <StatusBanner status={s.status} scope={s.scope} flags={s.flags} side={<Freshness height={s.height} />} />
+              {freshnessOf(s)?.stale && <Freshness f={freshnessOf(s)} height={s.height} />}
             </>
           ) : (
             <div className="row" style={{ marginTop: 12, justifyContent: "space-between" }}>
               <h1 className="title">{TITLES[page]}</h1>
-              <Link href={href(path, "overview")} className={"tag " + statusTone[s.status]} style={{ textDecoration: "none" }}>{name} · {statusHeadline[s.status]}</Link>
+              <span className="row" style={{ gap: 12 }}>
+                <Freshness height={s.height} />
+                <Link href={href(path, "overview")} className={"tag " + statusTone[s.status]} style={{ textDecoration: "none" }}>{name} · {statusHeadline[s.status]}</Link>
+              </span>
             </div>
           )}
+          {page !== "overview" && freshnessOf(s)?.stale && <Freshness f={freshnessOf(s)} height={s.height} />}
         </div>
       </div>
 
@@ -275,11 +289,19 @@ function Tests({ s, path, x }: { s: Summary; path: string; x: Extra }) {
           </div>
         ))}
       </div>
-      {(s.suite ?? []).length > 0 && <div style={{ marginTop: 16 }}><SignAction label="Run the suite on-chain" pkgPath={config.stiles} func="RunSuite" args={[path]} after={href(path, "runs")} /></div>}
+      {s.status === "SUPERSEDED" ? (
+        <div className="banner st-super" style={{ marginTop: 16, display: "block" }}>
+          <div className="row"><span className="dot" /><span className="word">Replaced</span></div>
+          <p style={{ margin: "8px 0 0" }}>This version was replaced by <Link href={"/r/" + s.next}><code>{s.next}</code></Link>. Runs here are still recorded, but they can&apos;t change its status, so the suite isn&apos;t offered. Test the successor instead.</p>
+        </div>
+      ) : (s.suite ?? []).length > 0 && (
+        <div style={{ marginTop: 16 }}><SuiteRunner path={path} suite={(s.suite ?? []).map((e) => ({ text: e.text, class: e.class }))} runsAfter={href(path, "runs")} /></div>
+      )}
       <div className="section" style={{ paddingBottom: 0 }}>
         <div className="eyebrow">Challenge</div>
         <h2 className="h2" style={{ margin: "8px 0 6px" }}>Try to break a promise.</h2>
         <p className="muted" style={{ marginTop: 0 }}>Simulate for free first. Run it on-chain to make the chain record the verdict, whoever you are.</p>
+        {s.status === "SUPERSEDED" && <p className="stale small">This version is replaced, so a new finding here is recorded against it but changes nothing for integrators. To test what is live, challenge <Link href={"/r/" + s.next + "/-/tests"}><code>{s.next}</code></Link>.</p>}
         <ScenarioComposer path={path} examples={examples} invariants={promiseList(x).map((p) => p.id)} />
       </div>
     </div>

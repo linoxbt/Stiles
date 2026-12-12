@@ -15,11 +15,14 @@ type Row = RunItem & { realm: string };
 
 export default async function Home() {
   let list: RealmListItem[] = [];
+  let realmTotal = 0;
   let error = "";
   let featured: RunView | null = null;
   let featuredPromises: Promise_[] = [];
   try {
-    list = (await realms()).realms; // the first page: enough to pick a featured run
+    const page = await realms(); // the first page: enough to pick a featured run
+    list = page.realms;
+    realmTotal = page.total;
     const all = list
       .flatMap((s) => s.runs.map((r) => ({ ...r, realm: s.path })))
       .sort((a, b) => b.height - a.height || runNum(b.id) - runNum(a.id));
@@ -40,7 +43,11 @@ export default async function Home() {
   }
 
   const verified = list.filter((s) => s.status === "VERIFIED").length;
+  // Every realm with a High or Critical finding on record, including versions a
+  // successor has since replaced (their status reads SUPERSEDED, not VIOLATION).
   const violating = list.filter((s) => s.status === "VIOLATION_CONFIRMED" || s.high > 0).length;
+  const replaced = list.filter((s) => s.status === "SUPERSEDED" && s.high > 0).length;
+  const partial = realmTotal > list.length;
   const recordTotal = list.reduce((n, s) => n + s.recordCount, 0);
   const runTotal = list.reduce((n, s) => n + s.runCount, 0);
   const findingTotal = list.reduce((n, s) => n + s.findings, 0);
@@ -151,15 +158,15 @@ export default async function Home() {
           <div className="grid4" style={{ marginTop: 28 }}>
             <Link href="/realms" className="card card-pad card-link">
               <span className="label">Realms registered</span>
-              <span className="stat-num">{list.length}</span>
+              <span className="stat-num">{realmTotal}</span>
               <div className="meter" style={{ marginTop: 10 }}><i style={{ width: list.length ? (verified / list.length) * 100 + "%" : "0%" }} /></div>
-              <span className="small muted">{verified} verified right now</span>
+              <span className="small muted">{verified} verified right now{partial ? ` among the first ${list.length}` : ""}</span>
             </Link>
             <Link href="/realms" className="card card-pad card-link">
-              <span className="label">Confirmed violations</span>
+              <span className="label">Violations on record</span>
               <span className="stat-num">{violating}</span>
               <div className="meter bad" style={{ marginTop: 10 }}><i style={{ width: list.length ? (violating / list.length) * 100 + "%" : "0%" }} /></div>
-              <span className="small muted">realms with a High or Critical finding</span>
+              <span className="small muted">realms with a High or Critical finding{replaced ? `, ${replaced} since replaced by a successor` : ""}</span>
             </Link>
             <Link href="/records" className="card card-pad card-link">
               <span className="label">Runs executed</span>

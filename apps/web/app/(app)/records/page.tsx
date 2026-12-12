@@ -3,6 +3,8 @@ import { config, gnowebUrl } from "@/lib/config";
 import type { RealmListItem } from "@/lib/types";
 import RecordRows from "@/components/RecordRows";
 
+export const metadata = { title: "Records" };
+
 export const dynamic = "force-dynamic";
 
 export default async function Records() {

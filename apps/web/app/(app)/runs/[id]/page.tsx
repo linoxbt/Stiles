@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
+import AutoRefresh from "@/components/AutoRefresh";
 import { messageOf, run } from "@/lib/gno";
 import { RUN_RE } from "@/lib/ids";
 import { gnoQuoted, shellQuote } from "@/lib/qeval";
@@ -11,6 +13,10 @@ import { EvidenceCheck } from "@/components/ChainCheck";
 
 export const dynamic = "force-dynamic";
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return { title: decodeURIComponent((await params).id) + " evidence" };
+}
+
 export default async function RunPage({ params }: { params: Promise<{ id: string }> }) {
   const id = decodeURIComponent((await params).id);
   if (!RUN_RE.test(id)) notFound();
@@ -18,7 +24,21 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   try { r = await run(id); } catch (e) {
     return <main className="wrap page-head"><div className="eyebrow">Run evidence</div><h1 className="title" style={{ marginTop: 10 }}>{id}</h1><p className="error" role="alert">{messageOf(e)}</p></main>;
   }
-  if (!r) notFound();
+  if (!r) {
+    // Right after this browser's own transaction the RPC node it reads from
+    // may be a block behind: say so and re-read, instead of "not found".
+    if ((await cookies()).get("stiles_fresh")) {
+      return (
+        <main className="wrap page-head" aria-busy="true">
+          <AutoRefresh seconds={3} />
+          <div className="eyebrow">Run evidence</div>
+          <h1 className="title" style={{ marginTop: 10 }}>{id}</h1>
+          <p>Your transaction was included, but the RPC hasn&apos;t caught up with it yet. This page re-reads the chain every few seconds.</p>
+        </main>
+      );
+    }
+    notFound();
+  }
   const t = parseTrace(r.trace);
   const bad = r.verdict === "VIOLATION";
   // Quoted twice: a Gno string inside one shell word, whatever the text holds.

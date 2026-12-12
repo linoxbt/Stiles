@@ -53,13 +53,6 @@ export function parseString(raw: string): string {
   return unquoteGo(m[1]);
 }
 
-/** Extracts the first bool result from qeval output. */
-export function parseBool(raw: string): boolean {
-  const m = raw.match(/^\((true|false) bool\)/);
-  if (!m) throw new Error("expected a bool result, got: " + raw.slice(0, 120));
-  return m[1] === "true";
-}
-
 /** Quotes s as a Gno raw string literal for a qeval expression. */
 export function gnoString(s: string): string {
   if (s.includes("`")) throw new Error("backticks are not allowed here");

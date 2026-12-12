@@ -1,8 +1,11 @@
 import Link from "next/link";
-import { messageOf, realms } from "@/lib/gno";
+import { freshnessOf, messageOf, realms } from "@/lib/gno";
+import Freshness from "@/components/Freshness";
 import type { RealmListItem } from "@/lib/types";
 import { statusHeadline, statusTone } from "@/lib/status";
 import RunBars from "@/components/RunBars";
+
+export const metadata = { title: "Realms" };
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +17,12 @@ export default async function Realms({ searchParams }: { searchParams: Promise<{
   let list: RealmListItem[] = [];
   let total = 0;
   let error = "";
-  try { const page = await realms(from, PAGE); list = page.realms; total = page.total; } catch (e) { error = messageOf(e); }
+  let fresh: ReturnType<typeof freshnessOf>;
+  let height: number | undefined;
+  try {
+    const page = await realms(from, PAGE);
+    list = page.realms; total = page.total; fresh = freshnessOf(page); height = page.height;
+  } catch (e) { error = messageOf(e); }
   const counts = (st: string) => list.filter((s) => s.status === st).length;
   return (
     <main>
@@ -30,7 +38,9 @@ export default async function Realms({ searchParams }: { searchParams: Promise<{
             <span className="tag super">{counts("SUPERSEDED")} superseded</span>
             <span className="tag">{counts("UNTESTED") + counts("REGISTERED")} not yet verified</span>
             {total > list.length && <span className="small muted">on this page of {total}</span>}
+            <Freshness height={height} />
           </div>
+          {fresh?.stale && <Freshness f={fresh} height={height} />}
         </div>
       </div>
       <section className="section">

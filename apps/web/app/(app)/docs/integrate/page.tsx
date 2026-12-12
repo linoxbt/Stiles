@@ -1,6 +1,8 @@
 import CodePanel from "@/components/CodePanel";
 import DocsShell from "@/components/DocsShell";
 
+export const metadata = { title: "Be verified" };
+
 export default function Page() {
   return (
     <DocsShell current="integrate" eyebrow="Be verified" title="Make your realm verifiable." lead="The engine, harness and realm contract, the harness rules, and the two small languages Stiles reads: rules text and scenarios.">

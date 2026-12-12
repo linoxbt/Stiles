@@ -59,7 +59,16 @@ export default function Sidebar({ gnoweb, chainId }: { gnoweb: string; chainId: 
     if (!open) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    // A modal drawer: Escape closes it and Tab cycles inside it.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setOpen(false); return; }
+      if (e.key !== "Tab" || !panel.current) return;
+      const items = [...panel.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")];
+      if (items.length === 0) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
     window.addEventListener("keydown", onKey);
     panel.current?.querySelector<HTMLElement>("a, button")?.focus();
     return () => {
@@ -73,7 +82,8 @@ export default function Sidebar({ gnoweb, chainId }: { gnoweb: string; chainId: 
   return (
     <>
       <div className={"sidebar-backdrop" + (open ? " open" : "")} onClick={() => setOpen(false)} aria-hidden="true" />
-      <aside id="sidebar" ref={panel} className={"sidebar" + (open ? " open" : "")} aria-label="App navigation" aria-hidden={hidden || undefined} inert={hidden}>
+      <aside id="sidebar" ref={panel} className={"sidebar" + (open ? " open" : "")} aria-label="App navigation" aria-hidden={hidden || undefined} inert={hidden}
+        role={!wide && open ? "dialog" : undefined} aria-modal={!wide && open ? true : undefined}>
         <div className="sidebar-top">
           <Link href="/" className="sidebar-brand" aria-label="Stiles home"><Mark size={26} /><span>Stiles</span></Link>
           <button className="iconbtn" onClick={() => setOpen(false)} aria-label="Close menu">

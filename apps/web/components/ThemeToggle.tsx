@@ -18,7 +18,7 @@ export default function ThemeToggle() {
     try { localStorage.setItem("stiles-theme", next); } catch {}
   }
   return (
-    <button className="iconbtn" onClick={flip} aria-label="Toggle dark mode" title="Toggle dark mode">
+    <button className="iconbtn" onClick={flip} aria-label="Dark mode" aria-pressed={dark} title="Toggle dark mode">
       {dark ? "☀" : "☾"}
     </button>
   );

@@ -5,6 +5,8 @@ import { config } from "@/lib/config";
 import StatusBanner from "@/components/StatusBanner";
 import CodePanel from "@/components/CodePanel";
 
+export const metadata = { title: "Verify a realm" };
+
 export const dynamic = "force-dynamic";
 
 export default async function Verify({ searchParams }: { searchParams: Promise<{ path?: string }> }) {

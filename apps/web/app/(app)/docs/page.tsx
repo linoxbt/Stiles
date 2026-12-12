@@ -3,6 +3,8 @@ import { config } from "@/lib/config";
 import CodePanel from "@/components/CodePanel";
 import DocsShell from "@/components/DocsShell";
 
+export const metadata = { title: "Docs" };
+
 const guides: [string, string, string, string][] = [
   ["/docs/consume", "Consume verification", "One read before you route value: IsVerified, every other read, and what each status means.", "For vaults, launchpads, front ends"],
   ["/docs/integrate", "Be verified", "Put logic in a /p/ engine, add a harness beside it, register from the realm. About 120 lines.", "For realm developers"],

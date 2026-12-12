@@ -22,6 +22,7 @@ type TxData = {
   deliverTx?: { ResponseBase?: { Data?: string; Error?: unknown; Log?: string }; GasUsed?: string | number; GasWanted?: string | number };
 };
 type Adena = {
+  On?(event: "changedAccount" | "changedNetwork", f: (v: unknown) => void): void;
   AddEstablish(name: string): Promise<AdenaResult<unknown>>;
   GetAccount(): Promise<AdenaResult<{ address: string; chainId: string }>>;
   DoContract(tx: unknown): Promise<AdenaResult<TxData>>;
@@ -37,6 +38,16 @@ function announce(s: WalletState): WalletState {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent<WalletState>(EVENT, { detail: s }));
   return s;
 }
+/** Follows account and network switches made inside Adena. */
+export function watchAdena(expectedChain: string): void {
+  const a = adena();
+  if (!a?.On || (window as unknown as { __stilesWatch?: boolean }).__stilesWatch) return;
+  (window as unknown as { __stilesWatch?: boolean }).__stilesWatch = true;
+  const refresh = () => { readWallet(expectedChain).then(announce); };
+  a.On("changedAccount", refresh);
+  a.On("changedNetwork", refresh);
+}
+
 export function onWalletChange(f: (s: WalletState) => void): () => void {
   const h = (e: Event) => f((e as CustomEvent<WalletState>).detail);
   window.addEventListener(EVENT, h);
@@ -109,12 +120,26 @@ export async function callRealm(caller: string, pkgPath: string, func: string, a
   if (res.status !== "success" || (base && base.Error)) {
     return { ok: false, gasWanted, fee, hash: d.hash, error: readableError(base?.Log ?? res.message ?? "The transaction failed.") };
   }
-  const out = base?.Data ? atob64(base.Data) : "";
+  let out = base?.Data ? atob64(base.Data) : "";
+  // If this Adena version returns the receipt in another shape, read the
+  // call's return value from the chain by its transaction hash instead.
+  if (!out && d.hash && (func === "Run" || func === "RunSuite")) out = await returnedByHash(d.hash);
   return {
     ok: true, gasWanted, fee, hash: d.hash, height: d.height?.toString(),
     gasUsed: (d.deliverTx?.GasUsed ?? d.gasUsed)?.toString(),
     runId: out.match(/run-[1-9][0-9]*/)?.[0],
   };
+}
+
+async function returnedByHash(hash: string): Promise<string> {
+  for (let i = 0; i < 5; i++) {
+    try {
+      const r = await fetch("/api/tx?hash=" + encodeURIComponent(hash), { cache: "no-store" });
+      if (r.ok) { const b = await r.json(); if (typeof b.data === "string") return b.data; }
+    } catch { /* try again */ }
+    await new Promise((res) => setTimeout(res, 1500));
+  }
+  return "";
 }
 
 /** The same call as a gnokey command, shown next to every signing button. */

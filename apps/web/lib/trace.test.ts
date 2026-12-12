@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseTrace } from "./trace.ts";
-import { gnoQuoted, parseString, parseBool, shellQuote, unquoteGo } from "./qeval.ts";
+import { gnoQuoted, parseString, shellQuote, unquoteGo } from "./qeval.ts";
 import { evidenceHash, recordHash, verifyChain } from "./hashes.ts";
 import { readableError } from "./errors.ts";
 
@@ -33,7 +33,6 @@ test("parseTrace", () => {
 
 test("qeval parsing", () => {
   assert.equal(parseString('("a\\nb \\"q\\" \\x41" string)'), 'a\nb "q" A');
-  assert.equal(parseBool("(true bool)"), true);
   assert.equal(unquoteGo("\\u00e9"), "é");
   // Go escapes bytes: \xc3\xa9 is one character, é.
   assert.equal(unquoteGo("\\xc3\\xa9"), "é");

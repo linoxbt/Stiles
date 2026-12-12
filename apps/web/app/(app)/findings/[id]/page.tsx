@@ -1,11 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
+import AutoRefresh from "@/components/AutoRefresh";
 import { finding, messageOf } from "@/lib/gno";
 import { FINDING_RE } from "@/lib/ids";
 import { config, gnowebUrl } from "@/lib/config";
 import CodePanel from "@/components/CodePanel";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return { title: "Finding " + decodeURIComponent((await params).id) };
+}
 
 const sevTone = (s: string) => (s === "Critical" || s === "High" ? "bad" : s === "Medium" ? "warn" : "neutral");
 
@@ -17,7 +23,21 @@ export default async function FindingPage({ params }: { params: Promise<{ id: st
   try { v = await finding(id); } catch (e) {
     return <main className="wrap page-head"><div className="eyebrow">Finding</div><h1 className="title" style={{ marginTop: 10 }}>{id}</h1><p className="error" role="alert">{messageOf(e)}</p></main>;
   }
-  if (!v) notFound();
+  if (!v) {
+    // Right after this browser's own transaction the RPC node it reads from
+    // may be a block behind: say so and re-read, instead of "not found".
+    if ((await cookies()).get("stiles_fresh")) {
+      return (
+        <main className="wrap page-head" aria-busy="true">
+          <AutoRefresh seconds={3} />
+          <div className="eyebrow">Finding</div>
+          <h1 className="title" style={{ marginTop: 10 }}>{id}</h1>
+          <p>Your transaction was included, but the RPC hasn&apos;t caught up with it yet. This page re-reads the chain every few seconds.</p>
+        </main>
+      );
+    }
+    notFound();
+  }
   const f = v.finding;
   const name = v.realm.replace(/^gno\.land\/r\/[^/]+\//, "");
   return (

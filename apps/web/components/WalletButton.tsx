@@ -1,9 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { config } from "@/lib/config";
-import { connectWallet, onWalletChange, readWallet, type WalletState } from "@/lib/wallet";
+import { connectWallet, onWalletChange, readWallet, watchAdena, type WalletState } from "@/lib/wallet";
 
-/** The header chip: reads Adena once, then follows every wallet change. */
+/**
+ * The header chip. Adena injects itself some time after the page loads, so
+ * the chip reads it again on load, a few seconds later, and on every click,
+ * and then follows Adena's own account and network events.
+ */
 export default function WalletButton() {
   const [state, setState] = useState<WalletState>({ kind: "loading" });
   const [error, setError] = useState("");
@@ -19,14 +23,27 @@ export default function WalletButton() {
   }, [help]);
   useEffect(() => {
     let live = true;
-    readWallet(config.chainId).then((s) => { if (live) setState(s); });
+    const check = () => readWallet(config.chainId).then((s) => {
+      if (!live) return;
+      setState(s);
+      if (s.kind !== "none") watchAdena(config.chainId);
+    });
+    check();
+    const timers = [setTimeout(check, 1_000), setTimeout(check, 3_000)];
+    window.addEventListener("load", check);
     const off = onWalletChange((s) => { setState(s); setError(""); });
-    return () => { live = false; off(); };
+    return () => { live = false; off(); timers.forEach(clearTimeout); window.removeEventListener("load", check); };
   }, []);
   async function connect() {
+    setError("");
     const r = await connectWallet(config.chainId);
     setState(r.state);
     setError(r.error ?? "");
+  }
+  async function noneClicked() {
+    const s = await readWallet(config.chainId); // Adena may have loaded since
+    if (s.kind !== "none") { setState(s); watchAdena(config.chainId); if (s.kind === "disconnected") await connect(); return; }
+    setHelp((h) => !h);
   }
   switch (state.kind) {
     case "loading":
@@ -35,7 +52,7 @@ export default function WalletButton() {
       // No Adena in this browser. Reading never needs a wallet; signing a run does.
       return (
         <span className="wallet-wrap" ref={box}>
-          <button className="btn small" onClick={() => setHelp((h) => !h)} aria-expanded={help} aria-controls="wallet-help">Connect wallet</button>
+          <button className="btn small" onClick={noneClicked} aria-expanded={help} aria-controls="wallet-help">Connect wallet</button>
           {help && (
             <span id="wallet-help" className="card wallet-pop" role="dialog" aria-label="Wallet needed">
               <strong>Adena wasn&apos;t found in this browser.</strong>
@@ -47,10 +64,15 @@ export default function WalletButton() {
         </span>
       );
     case "connected":
-      return <span className="chip" title={state.address}>{state.address.slice(0, 8)}…{state.address.slice(-4)}</span>;
+      return <span className="chip addr" title={state.address}>{state.address.slice(0, 8)}…{state.address.slice(-4)}</span>;
     case "wrong-chain":
       return <span className="chip error" title={"Adena is on " + state.chainId}>switch Adena to {config.chainId}</span>;
     default:
-      return <button className="btn" onClick={connect} title={error || undefined}>{error ? "Retry wallet" : "Connect wallet"}</button>;
+      return (
+        <span className="wallet-wrap">
+          <button className="btn small" onClick={connect} aria-describedby={error ? "wallet-error" : undefined}>{error ? "Retry wallet" : "Connect wallet"}</button>
+          {error && <span id="wallet-error" className="card wallet-pop error small" role="alert">{error}</span>}
+        </span>
+      );
   }
 }

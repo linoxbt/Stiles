@@ -1,6 +1,8 @@
 import Link from "next/link";
 import DocsShell from "@/components/DocsShell";
 
+export const metadata = { title: "Lifecycle" };
+
 const flow: [string, string, string][] = [
   ["REGISTERED", "neutral", "The realm called Register: rules v1 and its harness are published."],
   ["UNTESTED", "neutral", "The admin added suite scenarios; they haven't all passed under the current rules yet."],

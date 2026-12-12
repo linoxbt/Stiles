@@ -3,7 +3,7 @@ export type Status =
   | "UNREGISTERED" | "REGISTERED" | "UNTESTED" | "VERIFIED"
   | "OUTDATED" | "VIOLATION_CONFIRMED" | "SUPERSEDED";
 
-export interface RealmPage { total: number; from: number; realms: RealmListItem[] }
+export interface RealmPage { total: number; from: number; height?: number; realms: RealmListItem[] }
 
 export interface RealmListItem {
   path: string; status: Status; scope: string; flags: string[]; rules: number; suite: number; suiteVersion: number;

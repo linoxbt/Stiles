@@ -1,2 +1,5 @@
 build/
-.netlify
+.env
+.env.*
+!.env.example
+.vercel

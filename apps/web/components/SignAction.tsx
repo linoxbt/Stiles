@@ -41,6 +41,9 @@ export default function SignAction({ label, pkgPath, func, args, after, onDone }
       setPhase(r.ok ? "included" : "failed");
       onDone?.(r);
       if (r.ok) {
+        // For the next 30 s this browser's page reads skip every cache, so it
+        // shows the transaction it just made.
+        document.cookie = "stiles_fresh=1; max-age=30; path=/; samesite=lax";
         if (r.runId) router.push("/runs/" + r.runId);
         else router.refresh();
       }
@@ -55,14 +58,17 @@ export default function SignAction({ label, pkgPath, func, args, after, onDone }
     <div>
       <div className="row">
         <button className="btn" onClick={sign} disabled={busy} aria-busy={busy}>
-          {phase === "connecting" ? "Connecting wallet…" : phase === "awaiting" ? "Confirm in Adena, then broadcasting…" : label}
+          {phase === "connecting" ? "Connecting wallet…" : phase === "awaiting" ? "Waiting for Adena…" : label}
         </button>
         <button className="btn ghost" onClick={() => setShowCli(!showCli)} aria-expanded={showCli}>{showCli ? "Hide" : "Show"} gnokey command</button>
       </div>
       <p className="small muted" style={{ margin: "8px 0 0" }}>
-        Up to {(gas / 1e6).toLocaleString()}M gas, fee {(feeFor(gas) / 1e6).toLocaleString()} GNOT, plus the chain&apos;s storage deposit for the new records.
+        Up to {gas >= 1e9 ? (gas / 1e9).toLocaleString("en-US") + "B" : (gas / 1e6).toLocaleString("en-US") + "M"} gas, fee {(feeFor(gas) / 1e6).toLocaleString("en-US")} GNOT, plus the chain&apos;s storage deposit for the new records.
       </p>
       <div aria-live="polite">
+        {phase === "awaiting" && (
+          <p className="small" style={{ margin: "8px 0 0" }}>Approve the transaction in the Adena window. After you approve, Adena broadcasts it and waits for the block; this can take a few seconds.</p>
+        )}
         {msg && <p className="small error" role="alert">{msg}</p>}
         {result && result.ok && (
           <div className="banner st-ok" style={{ marginTop: 10, flexWrap: "wrap" }}>

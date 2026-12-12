@@ -2,6 +2,8 @@ import { config } from "@/lib/config";
 import CodePanel from "@/components/CodePanel";
 import DocsShell from "@/components/DocsShell";
 
+export const metadata = { title: "Consume verification" };
+
 const statuses: [string, string, string][] = [
   ["VERIFIED", "ok", "Every suite scenario passed under the active rules; no High or Critical finding. The only status for which IsVerified is true."],
   ["VIOLATION_CONFIRMED", "bad", "A High or Critical promise was broken by a scenario the chain executed. Permanent for this engine."],
@@ -43,7 +45,7 @@ export default function Page() {
                     ["RunTrace(id) · RunSummary(id) · FindingText(id)", "the evidence"],
                     ["RecordsText(path, from, limit) · RecordHash(…)", "the hash-linked history, recomputable off-chain"],
                     ["AuditLive(path, from, limit)", "the production ledger replayed against the rules"],
-                    ["RealmsJSON() · SummaryJSON(path) · RunJSON(id)", "one query per page for front ends"],
+                    ["RealmsJSON(from, limit) · SummaryJSON(path) · RunJSON(id)", "one query per page for front ends; a realms page holds at most 50"],
                   ].map(([a, b]) => <tr key={a}><td><code>{a}</code></td><td className="muted">{b}</td></tr>)}
                 </tbody>
               </table>

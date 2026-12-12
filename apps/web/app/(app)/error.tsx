@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { config, gnowebUrl } from "@/lib/config";
 
 /** Any page that throws ends here, with a way to retry. */
 export default function Error({ reset }: { error: Error; reset: () => void }) {
@@ -11,6 +12,7 @@ export default function Error({ reset }: { error: Error; reset: () => void }) {
       <div className="row" style={{ marginTop: 20 }}>
         <button className="btn" onClick={reset}>Try again</button>
         <Link href="/" className="btn ghost">Home</Link>
+        <a href={gnowebUrl(config.stiles)} className="btn ghost" target="_blank" rel="noreferrer">Open Stiles on gnoweb ↗</a>
       </div>
     </main>
   );

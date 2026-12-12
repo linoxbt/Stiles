@@ -1,10 +1,11 @@
 // Rate limits for the API routes, per server instance.
 //
-// A client is keyed by Netlify's x-nf-client-connection-ip, which Netlify sets
-// and clients cannot. Elsewhere (local runs, other hosts) there is no header a
-// client can't forge, so everyone shares one key rather than trusting
-// x-forwarded-for. A global cap per route bounds the load on the public RPC
-// however many addresses a client uses.
+// On Vercel a client is keyed by x-real-ip, which Vercel's edge sets to the
+// connecting address and overwrites if a client sends it (as it does
+// x-forwarded-for). Anywhere else there is no header a client can't forge, so
+// everyone shares one key rather than trusting a spoofable header. A global
+// cap per route bounds the load on the public RPC however many addresses a
+// client uses.
 const hits = new Map<string, { start: number; n: number }>();
 
 function take(key: string, perMinute: number, now: number): boolean {
@@ -17,9 +18,15 @@ function take(key: string, perMinute: number, now: number): boolean {
   return ++h.n <= perMinute;
 }
 
+/** The client's address as the hosting edge reports it, or "shared". */
+export function clientKey(req: Request, onVercel = !!process.env.VERCEL): string {
+  if (!onVercel) return "shared";
+  const ip = req.headers.get("x-real-ip") ?? req.headers.get("x-vercel-forwarded-for")?.split(",")[0];
+  return ip?.trim() || "shared";
+}
+
 /** True when this request to `route` is within both the per-client and the global limit. */
 export function allow(req: Request, route: string, perMinute: number): boolean {
-  const client = req.headers.get("x-nf-client-connection-ip")?.trim() || "shared";
   const now = Date.now();
-  return take(route + "|" + client, perMinute, now) && take(route + "|*", perMinute * 20, now);
+  return take(route + "|" + clientKey(req), perMinute, now) && take(route + "|*", perMinute * 20, now);
 }

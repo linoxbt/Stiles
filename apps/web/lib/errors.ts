@@ -41,7 +41,9 @@ export function readableError(raw: string): string {
   }
   if (/out of gas/i.test(text)) return "The transaction ran out of gas.";
   if (/insufficient fee|insufficient funds/i.test(text)) return "The account can't pay the fee.";
-  if (/rejected|denied|cancel/i.test(text)) return "The signature was rejected in the wallet.";
+  if (/TRANSACTION_REJECTED|transaction rejected|user rejected|rejected by (the )?user|denied by (the )?user|cancel+ed by (the )?user/i.test(text)) {
+    return "The signature was rejected in the wallet.";
+  }
   const panic = text.match(/panic:\s*([^\n]+)/i) ?? text.match(/VM panic[^:]*:\s*([^\n]+)/i);
   // A Tendermint error block starts "--= Error =--"; its message is in the traces.
   const trace = text.match(/Msg Traces:\s*\n\s*\d+\s+\S+ - ([^\n]+)/);

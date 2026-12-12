@@ -1,5 +1,0 @@
-# Netlify builds this app with its Next.js runtime (detected automatically).
-# The chain settings (NEXT_PUBLIC_*) are set on the Netlify project, not here.
-[build]
-  command = "npm run build"
-  publish = ".next"
