@@ -54,6 +54,7 @@ func RunSuite(cur realm, path string) string {
 	}
 	runner := cur.Previous().Address()
 	failed := 0
+	var ids, evidence []string
 	for _, e := range r.Suite {
 		steps, err := spec.Parse(e.Text)
 		if err != nil {
@@ -64,14 +65,18 @@ func RunSuite(cur realm, path string) string {
 		if run.Verdict != VerdictPass {
 			failed++
 		}
+		ids = append(ids, run.ID)
+		evidence = append(evidence, run.ID+" "+run.EvidenceHash)
 	}
 	n := strconv.Itoa(len(r.Suite))
 	rv := activeVersion(r)
 	high := countFindings(r, spec.High, spec.Critical)
 	if failed == 0 && high == 0 {
-		r.LastPass = &PassRef{RuleVersion: rv, SuiteVersion: r.SuiteVersion, Height: runtime.ChainHeight()}
+		r.LastPass = &PassRef{RuleVersion: rv, SuiteVersion: r.SuiteVersion, Height: runtime.ChainHeight(), Runs: strings.Join(ids, ",")}
 		summary := "PASS " + n + "/" + n
-		appendRecord(r, KindSuitePass, summary, rv)
+		// The record binds every run that passed and its evidence hash, so an
+		// exported history can be checked against the stored traces.
+		appendRecord(r, KindSuitePass, summary+" runs "+strings.Join(ids, ",")+" evidence "+suiteDigest(evidence), rv)
 		chain.Emit("SuiteRun", "path", path, "result", summary, "suiteVersion", strconv.Itoa(r.SuiteVersion))
 		return summary
 	}
@@ -132,7 +137,10 @@ func runScenario(r *Realm, canon string, steps []spec.Step, runner address, dupF
 	}
 	idx := r.runs.add(encodeRun(run))
 	r.dedupe.Set(runKey(hash, v), idx)
-	appendRecord(r, KindRun, run.ID+" "+run.Verdict, v)
+	if r.promisesAt != v {
+		r.promises, r.promisesAt = sr.Promises, v
+	}
+	appendRecord(r, KindRun, run.ID+" "+run.Verdict+" "+run.EvidenceHash, v)
 	chain.Emit("RunRecorded", "path", r.Path, "run", run.ID, "verdict", run.Verdict, "scenario", hash)
 
 	for i, inv := range sr.Failed {
@@ -165,7 +173,7 @@ func confirmFinding(r *Realm, run *RunRecord, inv string, sev spec.Severity) {
 		r.regress = append(r.regress, r.findings.size()-1)
 	}
 	r.sevCount[int(sev)]++
-	appendRecord(r, KindFinding, f.ID+" "+inv+" "+sev.String(), run.RuleVersion)
+	appendRecord(r, KindFinding, f.ID+" "+inv+" "+sev.String()+" "+run.ID+" "+run.EvidenceHash, run.RuleVersion)
 	chain.Emit("FindingConfirmed", "path", r.Path, "finding", f.ID, "invariant", inv,
 		"severity", sev.String(), "run", run.ID)
 }
@@ -181,6 +189,7 @@ func execute(r *Realm, rv RuleVersion, steps []spec.Step) *sandboxRun {
 		RulesText:     rv.RuleSet.Encode(),
 		FirstFailStep: -1,
 		Verdict:       VerdictPass,
+		Promises:      promisesOf(invs[:len(invs)-1]),
 	}
 	height := int64(1)
 	for i, st := range steps {
@@ -275,8 +284,28 @@ func listInvariants(r *Realm, rs rules.RuleSet) ([]spec.Invariant, string) {
 	return checkInvariants(got)
 }
 
+// promisesOf copies the invariants' public part, for the stored snapshot.
+func promisesOf(invs []spec.Invariant) []Promise {
+	out := make([]Promise, len(invs))
+	for i, inv := range invs {
+		out[i] = Promise{ID: inv.ID, Severity: inv.Severity, Desc: inv.Desc}
+	}
+	return out
+}
+
+// suiteDigest is hex(sha256) of the "run-id evidence-hash" lines of a suite pass.
+func suiteDigest(lines []string) string {
+	sum := sha256.Sum256([]byte(strings.Join(lines, "\n")))
+	return hex.EncodeToString(sum[:])
+}
+
 // collectInvariants checks the harness's invariants and adds
 // RULES-REPRODUCE, which recomputes every score from the published rules.
+//
+// RULES-REPRODUCE is checked after every step, so it is incremental: records
+// already replayed are only compared with what was replayed (an engine that
+// rewrites its history is replayed again from the start), and new records are
+// scored on a rules.Tally. Its verdict is exactly a full rules.Replay's.
 func collectInvariants(h spec.Harness, rs rules.RuleSet) []spec.Invariant {
 	var got []spec.Invariant
 	if err := safeCall(func() { got = h.Invariants() }); err != nil {
@@ -288,31 +317,58 @@ func collectInvariants(h spec.Harness, rs rules.RuleSet) []spec.Invariant {
 	}
 	version := rs.Version
 	frozen := rs.Copy()
+	lookup := func(v int) (rules.RuleSet, bool) {
+		if v != version {
+			return rules.RuleSet{}, false
+		}
+		return frozen, true // Score only reads the rule set
+	}
+	var (
+		tally  = rules.NewTally()
+		seen   []rules.ActionRecord // the records replayed so far, as they were
+		misses []rules.Mismatch
+	)
 	return append(out, spec.Invariant{
 		ID:       InvRulesReproduce,
 		Severity: spec.High,
 		Desc:     rulesReproduceDesc,
 		Check: func() error {
 			log := h.Ledger()
-			lookup := func(v int) (rules.RuleSet, bool) {
-				if v != version {
-					return rules.RuleSet{}, false
-				}
-				return frozen.Copy(), true
+			if !samePrefix(log, seen) {
+				tally, seen, misses = rules.NewTally(), nil, nil
 			}
-			if ms := rules.Replay(log, lookup); len(ms) > 0 {
-				msg := ms[0].String()
-				if len(ms) > 1 {
-					msg += " (+" + strconv.Itoa(len(ms)-1) + " more)"
+			for _, rec := range log[len(seen):] {
+				if m, bad := tally.Check(rec, lookup); bad {
+					misses = append(misses, m)
+				}
+				seen = append(seen, rec)
+			}
+			if len(misses) > 0 {
+				msg := misses[0].String()
+				if len(misses) > 1 {
+					msg += " (+" + strconv.Itoa(len(misses)-1) + " more)"
 				}
 				return errors.New(msg)
 			}
-			if !rules.EqualScores(rules.Totals(log), h.Scores()) {
+			if !rules.EqualScores(tally.Totals(), h.Scores()) {
 				return errors.New("engine scores differ from the ledger's totals")
 			}
 			return nil
 		},
 	})
+}
+
+// samePrefix reports whether log starts with exactly the records in seen.
+func samePrefix(log, seen []rules.ActionRecord) bool {
+	if len(log) < len(seen) {
+		return false
+	}
+	for i := range seen {
+		if log[i] != seen[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // formatTrace is the canonical, human-readable evidence for a run. Simulate

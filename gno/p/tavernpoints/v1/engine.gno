@@ -15,6 +15,7 @@ package tavernpoints
 import (
 	"errors"
 
+	"gno.land/p/nt/avl/v0"
 	"gno.land/p/stilesdev/stiles/rules"
 )
 
@@ -33,13 +34,16 @@ type Account struct {
 	Points  int64 // earned
 	Credits int64 // paid out
 	Claimed int64 // points marked as claimed
+	Actions int64 // accepted actions
 }
 
 // Engine holds all state. Methods take an explicit actor, so the same
 // engine runs in a production realm and in a Stiles sandbox.
 type Engine struct {
-	log        []rules.ActionRecord
-	accounts   []*Account
+	chunks     [][]rules.ActionRecord
+	n          int
+	accounts   avl.Tree // address -> *Account
+	last       avl.Tree // actor|kind -> height of the last such action
 	budget     int64
 	budgetLeft int64
 }
@@ -55,13 +59,17 @@ func (e *Engine) Act(rs rules.RuleSet, actor address, kind, nonce string, h int6
 	if !ok {
 		return rules.ErrUnknownKind
 	}
-	if last, ok := e.lastAt(actor, kind); ok && r.Cooldown > 0 && h-last < r.Cooldown {
+	key := actor.String() + "|" + kind
+	if v := e.last.Get(key); v != nil && r.Cooldown > 0 && h-v.(int64) < r.Cooldown {
 		return rules.ErrCooldown
 	}
-	pts := clampCap(r.Points, e.account(actor).Points, rs.UserCap)
+	acc := e.account(actor)
+	pts := clampCap(r.Points, acc.Points, rs.UserCap)
 	// BUG B (rule integrity): r.UniqueNonce is never checked, so a quest nonce can be replayed.
 	e.record(actor, kind, nonce, h, rs.Version, pts)
-	e.account(actor).Points += pts
+	e.last.Set(key, h)
+	acc.Points += pts
+	acc.Actions++
 	return nil
 }
 
@@ -88,57 +96,70 @@ func (e *Engine) Claim(actor address, amount int64) error {
 
 // Ledger returns a copy of up to limit records starting at from (0-based).
 func (e *Engine) Ledger(from, limit int) []rules.ActionRecord {
-	if from < 0 || from >= len(e.log) || limit <= 0 {
+	if from < 0 || from >= e.n || limit <= 0 {
 		return nil
 	}
 	end := from + limit
-	if end > len(e.log) {
-		end = len(e.log)
+	if end > e.n {
+		end = e.n
 	}
-	out := make([]rules.ActionRecord, end-from)
-	copy(out, e.log[from:end])
+	out := make([]rules.ActionRecord, 0, end-from)
+	for i := from; i < end; i++ {
+		out = append(out, e.chunks[i/chunkSize][i%chunkSize])
+	}
 	return out
 }
 
 // Log returns a copy of the whole action log.
-func (e *Engine) Log() []rules.ActionRecord { return e.Ledger(0, len(e.log)) }
+func (e *Engine) Log() []rules.ActionRecord { return e.Ledger(0, e.n) }
 
-// Accounts returns copies of every account, in first-seen order.
-func (e *Engine) Accounts() []Account {
-	out := make([]Account, len(e.accounts))
-	for i, a := range e.accounts {
-		out[i] = *a
-	}
+// Len is the number of logged actions.
+func (e *Engine) Len() int { return e.n }
+
+// Accounts returns copies of every account, sorted by address.
+func (e *Engine) Accounts() []Account { return e.AccountsPage(0, e.accounts.Size()) }
+
+// AccountsPage returns copies of up to limit accounts from offset from, by address.
+func (e *Engine) AccountsPage(from, limit int) []Account {
+	var out []Account
+	e.accounts.IterateByOffset(from, limit, func(_ string, v any) bool {
+		out = append(out, *(v.(*Account)))
+		return false
+	})
 	return out
 }
+
+// AccountCount is the number of accounts.
+func (e *Engine) AccountCount() int { return e.accounts.Size() }
 
 // Budget returns the starting budget and what is left.
 func (e *Engine) Budget() (total, left int64) { return e.budget, e.budgetLeft }
 
-func (e *Engine) record(actor address, kind, nonce string, h int64, v int, pts int64) {
-	e.log = append(e.log, rules.ActionRecord{
-		Seq: int64(len(e.log) + 1), Actor: actor, Kind: kind, Nonce: nonce,
-		Height: h, RuleVersion: v, Points: pts,
-	})
-}
+// The log is stored in chunks of chunkSize records: appending rewrites one
+// chunk, never the whole history, so an action costs the same at record 10
+// and at record 100,000.
+const chunkSize = 32
 
-func (e *Engine) lastAt(actor address, kind string) (int64, bool) {
-	for i := len(e.log) - 1; i >= 0; i-- {
-		if e.log[i].Actor == actor && e.log[i].Kind == kind {
-			return e.log[i].Height, true
-		}
+func (e *Engine) record(actor address, kind, nonce string, h int64, v int, pts int64) rules.ActionRecord {
+	rec := rules.ActionRecord{
+		Seq: int64(e.n + 1), Actor: actor, Kind: kind, Nonce: nonce,
+		Height: h, RuleVersion: v, Points: pts,
 	}
-	return 0, false
+	if len(e.chunks) == 0 || len(e.chunks[len(e.chunks)-1]) == chunkSize {
+		e.chunks = append(e.chunks, nil)
+	}
+	last := len(e.chunks) - 1
+	e.chunks[last] = append(e.chunks[last], rec)
+	e.n++
+	return rec
 }
 
 func (e *Engine) account(actor address) *Account {
-	for _, a := range e.accounts {
-		if a.Actor == actor {
-			return a
-		}
+	if v := e.accounts.Get(actor.String()); v != nil {
+		return v.(*Account)
 	}
 	a := &Account{Actor: actor}
-	e.accounts = append(e.accounts, a)
+	e.accounts.Set(actor.String(), a)
 	return a
 }
 

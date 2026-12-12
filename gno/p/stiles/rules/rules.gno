@@ -10,6 +10,8 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+
+	"gno.land/p/nt/avl/v0"
 )
 
 const (
@@ -166,6 +168,10 @@ func (rs RuleSet) Copy() RuleSet {
 
 // Score returns the points action a earns under rs, given the actions
 // accepted before it (prior). A cap clamps the award rather than failing.
+//
+// Score reads the whole history, so its cost grows with it: it is the
+// readable reference definition. Engines and replays use a Tally, which gives
+// the same answer in logarithmic time per action.
 func Score(rs RuleSet, prior []ActionRecord, a ActionRecord) (int64, error) {
 	r, ok := rs.Find(a.Kind)
 	if !ok {
@@ -204,25 +210,148 @@ func Score(rs RuleSet, prior []ActionRecord, a ActionRecord) (int64, error) {
 	return pts, nil
 }
 
+// Tally is what Score needs to know about the records accepted so far, kept
+// up to date one record at a time: each actor's points, the last height of
+// each (actor, kind), and every (actor, kind, nonce) used. Score and Add cost
+// O(log n), so scoring does not slow down as a ledger grows.
+//
+// A Tally can be forked: the fork reads through to its parent and keeps its
+// own changes, so a stored tally can be extended read-only (AuditLive) without
+// copying or modifying it.
+type Tally struct {
+	parent *Tally
+	earned avl.Tree // actor -> int64 points
+	last   avl.Tree // actor|kind -> int64 height
+	nonces avl.Tree // actor|kind|nonce -> true
+	n      int64    // records added, including the parent's
+}
+
+// NewTally returns an empty tally.
+func NewTally() *Tally { return &Tally{} }
+
+// Fork returns a tally that starts equal to t; adding to it leaves t unchanged.
+func (t *Tally) Fork() *Tally { return &Tally{parent: t, n: t.n} }
+
+// Len is the number of records added.
+func (t *Tally) Len() int64 { return t.n }
+
+// Earned is the actor's points so far.
+func (t *Tally) Earned(actor address) int64 {
+	for x := t; x != nil; x = x.parent {
+		if v := x.earned.Get(actor.String()); v != nil {
+			return v.(int64)
+		}
+	}
+	return 0
+}
+
+func (t *Tally) lastAt(actor address, kind string) (int64, bool) {
+	k := actor.String() + "|" + kind
+	for x := t; x != nil; x = x.parent {
+		if v := x.last.Get(k); v != nil {
+			return v.(int64), true
+		}
+	}
+	return 0, false
+}
+
+func (t *Tally) usedNonce(actor address, kind, nonce string) bool {
+	k := actor.String() + "|" + kind + "|" + nonce
+	for x := t; x != nil; x = x.parent {
+		if x.nonces.Has(k) {
+			return true
+		}
+	}
+	return false
+}
+
+// Score is Score(rs, prior, a) where prior is every record added so far.
+func (t *Tally) Score(rs RuleSet, a ActionRecord) (int64, error) {
+	r, ok := rs.Find(a.Kind)
+	if !ok {
+		return 0, ErrUnknownKind
+	}
+	if r.UniqueNonce && t.usedNonce(a.Actor, a.Kind, a.Nonce) {
+		return 0, ErrDuplicateNonce
+	}
+	if last, ok := t.lastAt(a.Actor, a.Kind); ok && r.Cooldown > 0 && a.Height-last < r.Cooldown {
+		return 0, ErrCooldown
+	}
+	pts := r.Points
+	if rs.UserCap > 0 {
+		left := rs.UserCap - t.Earned(a.Actor)
+		if left < 0 {
+			left = 0
+		}
+		if pts > left {
+			pts = left
+		}
+	}
+	return pts, nil
+}
+
+// Totals is every actor's points so far, sorted by address string: the same
+// list as Totals(log) for the records added.
+func (t *Tally) Totals() []ActorScore {
+	var levels []*Tally
+	for x := t; x != nil; x = x.parent {
+		levels = append(levels, x)
+	}
+	var merged avl.Tree
+	for i := len(levels) - 1; i >= 0; i-- { // a child's value overrides its parent's
+		levels[i].earned.Iterate("", "", func(k string, v any) bool {
+			merged.Set(k, v)
+			return false
+		})
+	}
+	out := make([]ActorScore, 0, merged.Size())
+	merged.Iterate("", "", func(k string, v any) bool {
+		out = append(out, ActorScore{Actor: address(k), Points: v.(int64)})
+		return false
+	})
+	return out
+}
+
+// Add records rec as accepted, with the points it was logged with.
+func (t *Tally) Add(rec ActionRecord) {
+	t.earned.Set(rec.Actor.String(), t.Earned(rec.Actor)+rec.Points)
+	k := rec.Actor.String() + "|" + rec.Kind
+	if last, ok := t.lastAt(rec.Actor, rec.Kind); !ok || rec.Height > last {
+		t.last.Set(k, rec.Height)
+	}
+	t.nonces.Set(k+"|"+rec.Nonce, true)
+	t.n++
+}
+
+// Check scores rec against the tally, under the rule version it claims, then
+// adds it as logged. It returns the mismatch, if its points differ.
+func (t *Tally) Check(rec ActionRecord, lookup func(version int) (RuleSet, bool)) (Mismatch, bool) {
+	defer t.Add(rec) // later records are judged against the log as written
+	rs, ok := lookup(rec.RuleVersion)
+	if !ok {
+		return Mismatch{Seq: rec.Seq, Actor: rec.Actor, Got: rec.Points,
+			Reason: "unknown rule version " + strconv.Itoa(rec.RuleVersion)}, true
+	}
+	want, err := t.Score(rs, rec)
+	reason := "points differ"
+	if err != nil {
+		want, reason = 0, err.Error()
+	}
+	if want != rec.Points {
+		return Mismatch{Seq: rec.Seq, Actor: rec.Actor, Want: want, Got: rec.Points, Reason: reason}, true
+	}
+	return Mismatch{}, false
+}
+
 // Replay recomputes each record under the rule version it claims, against
 // the records before it as logged, and reports every record whose points
-// differ. A record the rules would reject has Want 0.
+// differ. A record the rules would reject has Want 0. O(n log n).
 func Replay(log []ActionRecord, lookup func(version int) (RuleSet, bool)) []Mismatch {
 	var out []Mismatch
-	for i, rec := range log {
-		rs, ok := lookup(rec.RuleVersion)
-		if !ok {
-			out = append(out, Mismatch{Seq: rec.Seq, Actor: rec.Actor, Got: rec.Points,
-				Reason: "unknown rule version " + strconv.Itoa(rec.RuleVersion)})
-			continue
-		}
-		want, err := Score(rs, log[:i], rec)
-		reason := "points differ"
-		if err != nil {
-			want, reason = 0, err.Error()
-		}
-		if want != rec.Points {
-			out = append(out, Mismatch{Seq: rec.Seq, Actor: rec.Actor, Want: want, Got: rec.Points, Reason: reason})
+	t := NewTally()
+	for _, rec := range log {
+		if m, bad := t.Check(rec, lookup); bad {
+			out = append(out, m)
 		}
 	}
 	return out
@@ -230,21 +359,20 @@ func Replay(log []ActionRecord, lookup func(version int) (RuleSet, bool)) []Mism
 
 // Totals sums points per actor, sorted by address string.
 func Totals(log []ActionRecord) []ActorScore {
-	var out []ActorScore
+	var sums avl.Tree
 	for _, rec := range log {
-		found := false
-		for i := range out {
-			if out[i].Actor == rec.Actor {
-				out[i].Points += rec.Points
-				found = true
-				break
-			}
+		k := rec.Actor.String()
+		var sum int64
+		if v := sums.Get(k); v != nil {
+			sum = v.(int64)
 		}
-		if !found {
-			out = append(out, ActorScore{Actor: rec.Actor, Points: rec.Points})
-		}
+		sums.Set(k, sum+rec.Points)
 	}
-	SortScores(out)
+	out := make([]ActorScore, 0, sums.Size())
+	sums.Iterate("", "", func(k string, v any) bool {
+		out = append(out, ActorScore{Actor: address(k), Points: v.(int64)})
+		return false
+	})
 	return out
 }
 

@@ -272,3 +272,58 @@ func join(s []string) string {
 	}
 	return out
 }
+
+// A Tally must give exactly Score's answer for every action, whatever came before.
+func TestTallyMatchesScore(t *testing.T) {
+	rs, err := Parse("checkin=10/cd5; quest=50/unique; tip=3; cap=200")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rs.Version = 1
+	actors := []address{"g1aaa", "g1bbb", "g1ccc"}
+	kinds := []string{"checkin", "quest", "tip", "nope"}
+	nonces := []string{"q1", "q2", "q1", "q3"}
+	var log []ActionRecord
+	tally := NewTally()
+	for i := 0; i < 300; i++ {
+		a := ActionRecord{Seq: int64(i + 1), Actor: actors[(i*7)%3], Kind: kinds[(i*5)%4], Nonce: nonces[(i*3)%4],
+			Height: int64(1 + i/2), RuleVersion: 1}
+		want, werr := Score(rs, log, a)
+		got, gerr := tally.Score(rs, a)
+		if want != got || (werr == nil) != (gerr == nil) || (werr != nil && werr.Error() != gerr.Error()) {
+			t.Fatalf("action %d: Score %d %v, Tally %d %v", i, want, werr, got, gerr)
+		}
+		if werr == nil {
+			a.Points = want
+			if i%11 == 0 {
+				a.Points = want + 1 // a wrong record: both must judge later ones against the log as written
+			}
+			log = append(log, a)
+			tally.Add(a)
+		}
+	}
+	if tally.Len() != int64(len(log)) {
+		t.Fatalf("len %d, want %d", tally.Len(), len(log))
+	}
+	if !EqualScores(tally.Totals(), Totals(log)) {
+		t.Fatalf("totals differ: %v vs %v", tally.Totals(), Totals(log))
+	}
+}
+
+// A fork sees its parent's records, and its own additions don't leak back.
+func TestTallyFork(t *testing.T) {
+	rs, _ := Parse("quest=50/unique")
+	base := NewTally()
+	base.Add(ActionRecord{Actor: "g1aaa", Kind: "quest", Nonce: "q7", Height: 1, Points: 50})
+	f := base.Fork()
+	if _, err := f.Score(rs, ActionRecord{Actor: "g1aaa", Kind: "quest", Nonce: "q7", Height: 2}); err != ErrDuplicateNonce {
+		t.Fatalf("fork should see the parent's nonce, got %v", err)
+	}
+	f.Add(ActionRecord{Actor: "g1aaa", Kind: "quest", Nonce: "q8", Height: 2, Points: 50})
+	if f.Earned("g1aaa") != 100 || base.Earned("g1aaa") != 50 {
+		t.Fatalf("earned: fork %d (want 100), base %d (want 50)", f.Earned("g1aaa"), base.Earned("g1aaa"))
+	}
+	if _, err := base.Score(rs, ActionRecord{Actor: "g1aaa", Kind: "quest", Nonce: "q8", Height: 3}); err != nil {
+		t.Fatalf("the fork's nonce leaked into the base: %v", err)
+	}
+}

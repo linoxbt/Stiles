@@ -197,6 +197,12 @@ gnokey maketx call -pkgpath gno.land/r/stilesdev/tavernpoints/v1 -func Quest -ar
 gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.AuditLive(`gno.land/r/stilesdev/tavernpoints/v1`, 0, 200)'
 stdout '1 mismatch'
 
+# Anyone can save the audit on the record (FR-22); the realm page shows it.
+gnokey maketx call -pkgpath gno.land/r/stilesdev/stiles -func RecordLiveAudit -args 'gno.land/r/stilesdev/tavernpoints/v1' -gas-wanted 400_000_000 -gas-fee 10000000ugnot -chainid=tendermint_test judge
+stdout 'records 1-3: 1 mismatch'
+gnokey query vm/qeval --data 'gno.land/r/stilesdev/stiles.SummaryJSON(`gno.land/r/stilesdev/tavernpoints/v1`)'
+stdout 'audit\\":\{\\"records\\":3,\\"mismatches\\":1'
+
 # Every page renders without a wallet.
 gnokey query vm/qrender --data 'gno.land/r/stilesdev/stiles:realm/gno.land/r/stilesdev/tavernpoints/v1'
 stdout 'SUPERSEDED'

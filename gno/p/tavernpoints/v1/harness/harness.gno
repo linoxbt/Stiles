@@ -67,12 +67,11 @@ func (h *harness) Ledger() []rules.ActionRecord { return h.eng.Log() }
 
 func (h *harness) Scores() []rules.ActorScore {
 	var out []rules.ActorScore
-	for _, a := range h.eng.Accounts() {
-		if a.Points != 0 || hasActions(h.eng.Log(), a.Actor) {
+	for _, a := range h.eng.Accounts() { // sorted by address
+		if a.Points != 0 || a.Actions > 0 {
 			out = append(out, rules.ActorScore{Actor: a.Actor, Points: a.Points})
 		}
 	}
-	rules.SortScores(out)
 	return out
 }
 
@@ -111,15 +110,6 @@ func (h *harness) claimsRecorded() error {
 		}
 	}
 	return nil
-}
-
-func hasActions(log []rules.ActionRecord, actor address) bool {
-	for _, r := range log {
-		if r.Actor == actor {
-			return true
-		}
-	}
-	return false
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

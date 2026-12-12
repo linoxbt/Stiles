@@ -102,7 +102,45 @@ func SuiteVersionOf(path string) int { return mustRealm(path).SuiteVersion }
 
 // SuccessorOf and PredecessorOf return the links ("" if none).
 func SuccessorOf(path string) string   { return mustRealm(path).Next }
-func PredecessorOf(path string) string { return mustRealm(path).Prev }
+func PredecessorOf(path string) string { return confirmedPrev(mustRealm(path)) }
+
+// ClaimedPredecessor is the realm this one named when it registered, whether
+// or not that realm's admin confirmed it. Anyone can name any predecessor
+// whose admin they also name, so only PredecessorOf is a real link.
+func ClaimedPredecessor(path string) string { return mustRealm(path).Prev }
+
+// confirmedPrev is r.Prev once the predecessor's admin confirmed the link.
+func confirmedPrev(r *Realm) string {
+	if r.Prev == "" {
+		return ""
+	}
+	if p, ok := getRealm(r.Prev); ok && p.Next == r.Path {
+		return r.Prev
+	}
+	return ""
+}
+
+// VerifiedSince is the block of the suite pass behind a VERIFIED status, or 0
+// if the realm is not VERIFIED. A consumer can require a minimum age.
+func VerifiedSince(path string) int64 {
+	r, ok := getRealm(path)
+	if !ok || computeStatus(r) != StatusVerified {
+		return 0
+	}
+	return r.LastPass.Height
+}
+
+// Coverage lists the invariant IDs the realm's last snapshot of its promises
+// declared (RULES-REPRODUCE last), so a consumer can check the promise it
+// relies on is one the realm checks.
+func Coverage(path string) []string {
+	r := mustRealm(path)
+	var out []string
+	for _, p := range r.promises {
+		out = append(out, p.ID)
+	}
+	return append(out, InvRulesReproduce)
+}
 
 // AdminOf returns the realm's admin address.
 func AdminOf(path string) address { return mustRealm(path).Admin }
@@ -153,11 +191,35 @@ func RunCount(path string) int { return mustRealm(path).runs.size() }
 // RecordCount returns how many integrity records the realm has.
 func RecordCount(path string) int { return mustRealm(path).records.size() }
 
-// FindingIDs lists the realm's findings, oldest first.
+// FindingIDs lists all the realm's findings, oldest first. Anyone can file
+// findings, so on a busy realm page through them with FindingIDsPage.
 func FindingIDs(path string) []string {
+	return findingIDs(mustRealm(path), 0, -1)
+}
+
+// FindingIDsPage lists findings [from, from+limit), oldest first, at most
+// MaxFindingsShown.
+func FindingIDsPage(path string, from, limit int) []string {
 	r := mustRealm(path)
-	out := make([]string, 0, r.findings.size())
-	for i := 0; i < r.findings.size(); i++ {
+	if limit < 0 || limit > MaxFindingsShown {
+		limit = MaxFindingsShown
+	}
+	return findingIDs(r, from, limit)
+}
+
+// FindingCount returns how many findings the realm has.
+func FindingCount(path string) int { return mustRealm(path).findings.size() }
+
+func findingIDs(r *Realm, from, limit int) []string {
+	if from < 0 {
+		from = 0
+	}
+	end := r.findings.size()
+	if limit >= 0 && from+limit < end {
+		end = from + limit
+	}
+	var out []string
+	for i := from; i < end; i++ {
 		line := r.findings.at(i)
 		out = append(out, line[:strings.Index(line, "|")])
 	}

@@ -129,8 +129,10 @@ func renderRealm(path string) string {
 	b.WriteString("| " + code(r.Engine) + " | " + code(r.Harness) + " | " + admin +
 		" | block " + i64(r.RegisteredAt) + " | " + i64(r.MinDelay) + " blocks |\n\n")
 	b.WriteString("The engine and harness paths are what the realm declared when it registered; Stiles runs the harness factory it was given and can't check which package that function came from.\n\n")
-	if r.Prev != "" {
-		b.WriteString("Predecessor: " + link(r.Prev, "realm/"+r.Prev) + "\n\n")
+	if prev := confirmedPrev(r); prev != "" {
+		b.WriteString("Predecessor: " + link(prev, "realm/"+prev) + "\n\n")
+	} else if r.Prev != "" {
+		b.WriteString("Claims to succeed " + code(r.Prev) + " (not confirmed by that realm's admin, so not a link)\n\n")
 	}
 	if r.Next != "" {
 		b.WriteString("Successor: " + link(r.Next, "realm/"+r.Next) + "\n\n")
@@ -148,8 +150,14 @@ func renderRealm(path string) string {
 			b.WriteString("- " + d + "\n")
 		}
 	}
+	first := firstShown(len(r.Versions), MaxVersionsShown)
+	if first > 0 {
+		b.WriteString("\nThe newest " + strconv.Itoa(MaxVersionsShown) + " of " + plural(len(r.Versions), "version") +
+			"; `RulesText(path, v)` reads any of them.\n")
+	}
 	b.WriteString("\n| Version | Rules | Proposed | Activates | State |\n|---|---|---|---|---|\n")
-	for i, v := range r.Versions {
+	for i := first; i < len(r.Versions); i++ {
+		v := r.Versions[i]
 		state := "superseded"
 		switch {
 		case v.Cancelled:
@@ -183,15 +191,26 @@ func renderRealm(path string) string {
 	b.WriteString("\nTry to break a promise: [run a scenario](" + txlink.Realm(selfPkgPath).Call("Run", "path", path) +
 		"), or preview it for free with `Simulate`.\n")
 
-	b.WriteString("\n## Live audit\n\nThe production ledger, read through the realm's own getter and replayed against the published rules (read-only, free with `AuditLive`):\n\n")
-	b.WriteString("```\n" + AuditLive(path, 0, MaxAuditRecords) + "\n```\n")
+	b.WriteString("\n## Live audit\n\nThe production ledger, read through the realm's own getter and replayed against the published rules. ")
+	if a := r.audit; a == nil {
+		b.WriteString("Not recorded yet. Replay it for free with `AuditLive`, or save the result on the record with [RecordLiveAudit](" +
+			txlink.Realm(selfPkgPath).Call("RecordLiveAudit", "path", path) + ") (anyone, costs gas).\n")
+	} else {
+		b.WriteString("Recorded at block " + i64(a.At) + " ([advance it](" + txlink.Realm(selfPkgPath).Call("RecordLiveAudit", "path", path) +
+			"); `AuditLive` replays the records since, for free):\n\n```\nrecords 1-" + strconv.Itoa(a.Cursor) + ": " +
+			plural(a.Mismatches, "mismatch") + "\n")
+		for _, l := range a.First {
+			b.WriteString(strings.ReplaceAll(l, "`", "'") + "\n")
+		}
+		b.WriteString("```\n")
+	}
 
 	b.WriteString("\n## Findings\n\n")
 	if r.findings.size() == 0 {
 		b.WriteString("None confirmed.\n")
 	} else {
 		if r.findings.size() > MaxFindingsShown {
-			b.WriteString("The newest " + strconv.Itoa(MaxFindingsShown) + " of " + strconv.Itoa(r.findings.size()) + "; `FindingIDs` lists them all.\n\n")
+			b.WriteString("The newest " + strconv.Itoa(MaxFindingsShown) + " of " + strconv.Itoa(r.findings.size()) + "; `FindingIDsPage` lists them all.\n\n")
 		}
 		b.WriteString("| Finding | Invariant | Severity | Run | Rules |\n|---|---|---|---|---|\n")
 		for i := firstShown(r.findings.size(), MaxFindingsShown); i < r.findings.size(); i++ {
@@ -230,18 +249,13 @@ func renderRealm(path string) string {
 }
 
 func renderPromises(r *Realm) string {
-	var invs []spec.Invariant
-	problem := ""
-	if err := safeCall(func() { invs, problem = listInvariants(r, r.Versions[activeVersion(r)-1].RuleSet) }); err != nil {
-		problem = err.Error()
-	}
-	if problem != "" {
-		return "The harness could not list valid invariants: " + cell(safeEcho(problem)) + "\n"
+	if r.promisesAt == 0 {
+		return "Not listed yet: Stiles lists the harness's promises when the realm registers and at each run under new rules, and couldn't list them so far.\n"
 	}
 	var b strings.Builder
-	b.WriteString("| ID | Severity | Promise |\n|---|---|---|\n")
-	for _, inv := range invs {
-		b.WriteString("| " + cell(inv.ID) + " | " + inv.Severity.String() + " | " + cell(inv.Desc) + " |\n")
+	b.WriteString("As listed under rules v" + strconv.Itoa(r.promisesAt) + ".\n\n| ID | Severity | Promise |\n|---|---|---|\n")
+	for _, p := range r.promises {
+		b.WriteString("| " + cell(p.ID) + " | " + p.Severity.String() + " | " + cell(p.Desc) + " |\n")
 	}
 	b.WriteString("| " + InvRulesReproduce + " | High | " + rulesReproduceDesc + " |\n")
 	return b.String()
@@ -472,12 +486,18 @@ func code(s string) string { return "`" + strings.ReplaceAll(s, "`", "'") + "`" 
 // (invariant descriptions, error details) can't form links, HTML or emphasis.
 func cell(s string) string {
 	var b strings.Builder
-	for _, c := range s {
+	for i, c := range s {
 		switch c {
 		case '\n', '\r':
 			b.WriteRune(' ')
-		case '\\', '`', '*', '_', '[', ']', '<', '>', '#', '|', '!', '(', ')', '~':
+		case '\\', '`', '*', '_', '[', ']', '<', '>', '#', '|', '!', '(', ')', '~',
+			':', '@': // ':' and '@' too, so "https://..." and emails don't autolink
 			b.WriteRune('\\')
+			b.WriteRune(c)
+		case '.':
+			if i >= 3 && strings.EqualFold(s[i-3:i], "www") { // nor "www.example"
+				b.WriteRune('\\')
+			}
 			b.WriteRune(c)
 		default:
 			b.WriteRune(c)

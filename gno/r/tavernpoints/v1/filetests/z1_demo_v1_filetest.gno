@@ -67,9 +67,11 @@ func main(cur realm) {
 // ledger entries: 3 last two points: 50 50
 // Budget: 9980 of 10000 credits left.
 //
+// 2 patrons.
+//
 // | Patron | Points | Credits | Claimed |
 // |---|---|---|---|
-// | g1wpshgun0de047h6lta047h6lta047h6l6azd6q | 50 | 20 | 20 |
 // | g1v968gctrddjhytthv9kxcet5ta047h6llayetm | 100 | 0 | 0 |
+// | g1wpshgun0de047h6lta047h6lta047h6l6azd6q | 50 | 20 | 20 |
 // audited records 1-3 of gno.land/r/stilesdev/tavernpoints/v1: 1 mismatch
 // seq 3 g1v968gctrddjhytthv9kxcet5ta047h6llayetm: want 0, got 50 (duplicate nonce)

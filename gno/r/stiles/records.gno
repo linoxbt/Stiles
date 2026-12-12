@@ -11,7 +11,32 @@ import (
 )
 
 // appendRecord adds one entry to r's hash-linked history.
+//
+// A rule version takes effect by height alone, with no transaction. So before
+// writing anything, appendRecord first writes a RULES_ACTIVATED record for
+// every version that has activated since the last record, giving the history
+// a hash-linked entry for each activation (at the first record written after
+// it, naming the block it became active at).
 func appendRecord(r *Realm, kind, ref string, ruleVersion int) Record {
+	syncActivations(r)
+	return writeRecord(r, kind, ref, ruleVersion)
+}
+
+func syncActivations(r *Realm) {
+	h := runtime.ChainHeight()
+	for r.activated < len(r.Versions) {
+		v := r.Versions[r.activated]
+		if !v.Cancelled && v.ActivateAt > h {
+			return
+		}
+		r.activated++
+		if !v.Cancelled {
+			writeRecord(r, KindRulesActivated, "v"+strconv.Itoa(r.activated)+" active since block "+i64(v.ActivateAt), r.activated)
+		}
+	}
+}
+
+func writeRecord(r *Realm, kind, ref string, ruleVersion int) Record {
 	rec := Record{
 		Seq:          int64(r.records.size() + 1),
 		Realm:        r.Path,

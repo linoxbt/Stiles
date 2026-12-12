@@ -33,7 +33,7 @@ func TestMalformedInvariantsRefused(cur realm, t *testing.T) {
 		uassert.AbortsWithMessage(t, cur, c.want, func() { Run(cross(cur), c.path, "alice add") }, c.path)
 		uassert.Equal(t, 0, len(RecentRuns(c.path, 50)), c.path)
 		// The promises read reports the problem instead of aborting.
-		uassert.True(t, strings.Contains(PromisesJSON(c.path), `"error":"`+strings.TrimPrefix(c.want, ErrHarness+": ")), c.path)
+		uassert.True(t, strings.Contains(PromisesJSON(c.path), `"ruleVersion":0,"error":"the harness's promises have not been listed yet"`), c.path)
 	}
 }
 
@@ -44,13 +44,13 @@ func TestInheritanceNeedsRoom(cur realm, t *testing.T) {
 	v2 := "gno.land/r/test/h/room/v2"
 	registerV1(cur, v1)
 	Run(cross(cur), v1, s5) // INV-4 and INV-2 on one scenario: one finding scenario
-	register(cur, v2, v1)
+	registerV2(cur, v2, v1)
 	for i := 1; i <= MaxSuite; i++ {
 		testing.SetRealm(testing.NewUserRealm(admin))
 		AddToSuite(cross(cur), v2, "alice checkin; wait "+strconv.Itoa(i), "normal")
 	}
 	testing.SetRealm(testing.NewUserRealm(admin))
-	uassert.AbortsWithMessage(t, cur, ErrSuiteFull+": "+v2+" needs room for 1 regression scenario from "+v1+" but has 0 free",
+	uassert.AbortsWithMessage(t, cur, ErrSuiteFull+": "+v2+" needs room for 1 required regression scenario from "+v1+"'s line but has 0 free",
 		func() { ConfirmSuccessor(cross(cur), v1, v2) })
 	uassert.Equal(t, "", SuccessorOf(v1))
 	uassert.Equal(t, StatusViolationConfirmed, StatusOf(v1))
@@ -69,7 +69,7 @@ func TestSuccessorCannotBeBlockedByFindings(cur realm, t *testing.T) {
 		Run(cross(cur), v1, "attacker quest "+q+"; attacker quest "+q) // replays a nonce: a new finding each time
 	}
 	uassert.True(t, len(FindingIDs(v1)) > MaxSuite)
-	register(cur, v2, v1)
+	registerV2(cur, v2, v1)
 	testing.SetRealm(testing.NewUserRealm(admin))
 	ConfirmSuccessor(cross(cur), v1, v2)
 	uassert.Equal(t, v2, SuccessorOf(v1))
@@ -144,7 +144,7 @@ func TestAuditLiveChecksVersionsAndCoverage(cur realm, t *testing.T) {
 			Nonce: "n" + strconv.Itoa(i), Height: int64(1000 + i), RuleVersion: 1, Points: 50})
 	}
 	out = AuditLive(path, 0, 200)
-	uassert.True(t, strings.Contains(out, "\nnot audited: records after 200"), out)
+	uassert.True(t, strings.Contains(out, "\nnot audited: records after "+strconv.Itoa(MaxAuditRecords)), out)
 	auditLog = nil
 }
 
@@ -204,7 +204,7 @@ func TestReadsAreBounded(cur realm, t *testing.T) {
 	uassert.True(t, total >= 3)
 	one := RealmsJSON(1, 1)
 	uassert.Equal(t, 1, strings.Count(one, `"scope":`))
-	uassert.True(t, strings.HasPrefix(one, `{"total":`+strconv.Itoa(total)+`,"from":1,"realms":[`))
+	uassert.True(t, strings.HasPrefix(one, `{"total":`+strconv.Itoa(total)+`,"from":1,"height":`))
 	uassert.Equal(t, strings.Count(RealmsJSON(0, 1000), `"scope":`), strings.Count(RealmsJSON(0, MaxRealmsPage), `"scope":`))
 
 	v1 := "gno.land/r/test/h/bounded/r1"

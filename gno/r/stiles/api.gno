@@ -18,11 +18,12 @@ import (
 const (
 	MaxRealmsPage    = 50
 	MaxFindingsShown = 50
+	MaxVersionsShown = 20
 )
 
 // RealmsJSON lists registered realms, in path order, from offset `from`, at
 // most `limit` (1..MaxRealmsPage), with what list pages show:
-// {"total":N,"from":F,"realms":[...]}. It never runs a realm's own code
+// {"total":N,"from":F,"height":H,"realms":[...]}. It never runs a realm's own code
 // (harness or ledger getter), so one broken realm can't break the list.
 func RealmsJSON(from, limit int) string {
 	if from < 0 {
@@ -52,12 +53,13 @@ func RealmsJSON(from, limit int) string {
 		))
 		return false
 	})
-	return obj("total", strconv.Itoa(realms.Size()), "from", strconv.Itoa(from), "realms", "["+strings.Join(items, ",")+"]")
+	return obj("total", strconv.Itoa(realms.Size()), "from", strconv.Itoa(from), "height", i64(runtime.ChainHeight()),
+		"realms", "["+strings.Join(items, ",")+"]")
 }
 
-// SummaryJSON is everything a realm page shows except the promises and the
-// live audit, as one JSON object. Like RealmsJSON it never runs the realm's
-// own code; PromisesJSON and AuditLive do, separately.
+// SummaryJSON is everything a realm page shows except the promises, as one
+// JSON object. Like RealmsJSON it never runs the realm's own code; "audit" is
+// the recorded live audit (AuditLive replays the ledger, separately).
 // For an unregistered path it is {"path":...,"status":"UNREGISTERED","scope":...}.
 func SummaryJSON(path string) string {
 	r, ok := getRealm(path)
@@ -67,8 +69,9 @@ func SummaryJSON(path string) string {
 	h := runtime.ChainHeight()
 	rv := activeVersion(r)
 
-	var versions []string
-	for i, v := range r.Versions {
+	var versions []string // the newest MaxVersionsShown; versionCount has the total
+	for i := firstShown(len(r.Versions), MaxVersionsShown); i < len(r.Versions); i++ {
+		v := r.Versions[i]
 		versions = append(versions, obj("version", strconv.Itoa(i+1), "text", jsonString(v.RuleSet.Encode()),
 			"proposedAt", i64(v.ProposedAt), "activateAt", i64(v.ActivateAt), "state", jsonString(versionState(r, i, rv, h))))
 	}
@@ -111,11 +114,13 @@ func SummaryJSON(path string) string {
 		"adminActed", strconv.FormatBool(r.AdminActed),
 		"registeredAt", i64(r.RegisteredAt),
 		"minDelay", i64(r.MinDelay),
-		"prev", jsonString(r.Prev),
+		"prev", jsonString(confirmedPrev(r)),
+		"claimsPrev", jsonString(r.Prev),
 		"next", jsonString(r.Next),
 		"activeVersion", strconv.Itoa(rv),
 		"rules", jsonString(r.Versions[rv-1].RuleSet.Encode()),
 		"versions", "["+strings.Join(versions, ",")+"]",
+		"versionCount", strconv.Itoa(len(r.Versions)),
 		"pending", pending,
 		"suiteVersion", strconv.Itoa(r.SuiteVersion),
 		"suite", "["+strings.Join(suite, ",")+"]",
@@ -127,28 +132,40 @@ func SummaryJSON(path string) string {
 		"runs", runsJSON(r, 50),
 		"recordCount", strconv.Itoa(r.records.size()),
 		"records", recordsJSON(r, 20),
+		"audit", auditJSON(r),
+		"verifiedSince", i64(VerifiedSince(path)),
 	)
 }
 
-// PromisesJSON lists the harness's invariants under the active rules, plus
-// RULES-REPRODUCE: {"promises":[{id,severity,desc}],"error":""}. It runs the
-// harness, so a broken harness makes "error" non-empty (or, for a harness
-// declared in the realm itself, can abort this one query).
+// PromisesJSON lists the promises Stiles last listed from the harness (at
+// registration, and at the first run under each new rule version), plus
+// RULES-REPRODUCE: {"promises":[{id,severity,desc}],"ruleVersion":n,"error":""}.
+// It never runs the realm's code; "error" says when nothing was listed yet.
 func PromisesJSON(path string) string {
 	r := mustRealm(path)
-	var invs []spec.Invariant
-	problem := ""
-	if err := safeCall(func() { invs, problem = listInvariants(r, r.Versions[activeVersion(r)-1].RuleSet) }); err != nil {
-		problem = err.Error()
-	}
 	var items []string
-	for _, inv := range invs {
-		items = append(items, obj("id", jsonString(inv.ID), "severity", jsonString(inv.Severity.String()),
-			"desc", jsonString(inv.Desc)))
+	for _, p := range r.promises {
+		items = append(items, obj("id", jsonString(p.ID), "severity", jsonString(p.Severity.String()),
+			"desc", jsonString(p.Desc)))
 	}
 	items = append(items, obj("id", jsonString(InvRulesReproduce), "severity", jsonString(spec.High.String()),
 		"desc", jsonString(rulesReproduceDesc)))
-	return obj("promises", "["+strings.Join(items, ",")+"]", "error", jsonString(problem))
+	problem := ""
+	if r.promisesAt == 0 {
+		problem = "the harness's promises have not been listed yet"
+	}
+	return obj("promises", "["+strings.Join(items, ",")+"]", "ruleVersion", strconv.Itoa(r.promisesAt),
+		"error", jsonString(problem))
+}
+
+// auditJSON is the recorded live audit, or null.
+func auditJSON(r *Realm) string {
+	a := r.audit
+	if a == nil {
+		return "null"
+	}
+	return obj("records", strconv.Itoa(a.Cursor), "mismatches", strconv.Itoa(a.Mismatches),
+		"first", strArray(a.First), "height", i64(a.At))
 }
 
 // RecordsJSON lists records [from, from+limit) oldest first, at most 100,

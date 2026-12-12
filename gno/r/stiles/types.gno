@@ -23,8 +23,21 @@ type Realm struct {
 	Suite        []SuiteEntry  // at most MaxSuite
 	SuiteVersion int
 
-	Prev string // predecessor this realm named at registration
+	Prev string // predecessor this realm named at registration (a claim until confirmed)
 	Next string // successor, set once its predecessor's admin confirms
+
+	// Carried down the whole lineage at ConfirmSuccessor, so no later
+	// version can drop an attack that broke an earlier one.
+	required  []string // hashes of suite scenarios this realm must keep
+	brokenIDs []string // invariant IDs broken anywhere in its lineage
+
+	// The harness's promises as last listed, under rules v promisesAt, so
+	// pages never have to run the realm's code to show them.
+	promises   []Promise
+	promisesAt int
+
+	audit     *auditState // the recorded live audit (RecordLiveAudit), nil until the first
+	activated int         // highest rule version with a RULES_ACTIVATED record
 
 	LastPass   *PassRef // nil until a full suite pass
 	LastHash   string
@@ -60,6 +73,14 @@ type PassRef struct {
 	RuleVersion  int
 	SuiteVersion int
 	Height       int64
+	Runs         string // the runs that passed, comma-separated, in suite order
+}
+
+// Promise is one invariant as the harness declared it, without its Check.
+type Promise struct {
+	ID       string
+	Severity spec.Severity
+	Desc     string
 }
 
 // StepTrace is what happened at one step of a sandbox run. It exists only
@@ -86,6 +107,7 @@ type sandboxRun struct {
 	Severity      spec.Severity
 	Failed        []string        // distinct failed invariant IDs, in order of first failure
 	Sevs          []spec.Severity // parallel to Failed
+	Promises      []Promise       // the harness's invariants for this run, without RULES-REPRODUCE
 }
 
 // RunRecord is one execution of a scenario against a fresh sandbox, inside a
@@ -147,4 +169,6 @@ const (
 	KindSuiteFail      = "SUITE_FAIL"
 	KindFinding        = "FINDING"
 	KindSuccessor      = "SUCCESSOR"
+	KindRulesActivated = "RULES_ACTIVATED"
+	KindLiveAudit      = "LIVE_AUDIT"
 )

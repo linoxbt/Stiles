@@ -26,8 +26,10 @@ const (
 	ErrDupRun              = "ERR_DUP_RUN"
 	ErrEmptySuite          = "ERR_EMPTY_SUITE"
 	ErrHarness             = "ERR_HARNESS"
+	ErrNothingToAudit      = "ERR_NOTHING_TO_AUDIT"
 	ErrUnknownRun          = "ERR_UNKNOWN_RUN"
 	ErrUnknownFinding      = "ERR_UNKNOWN_FINDING"
+	ErrMissingInvariant    = "ERR_MISSING_INVARIANT"
 )
 
 func fail(code, detail string) {

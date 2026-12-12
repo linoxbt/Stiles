@@ -33,7 +33,7 @@ var (
 
 // deployer is the account that added this package. On chain the origin is
 // always set during addpkg. Gno test runners load imported realms without
-// one; then admin stays empty until RegisterWithStiles claims it.
+// one; only there (chain ID "dev") may RegisterWithStiles claim an empty admin.
 func deployer() address { return unsafe.OriginCaller() }
 
 // RegisterWithStiles registers this realm as v1's successor; v1's admin then
@@ -44,6 +44,9 @@ func RegisterWithStiles(cur realm) {
 		panic("admin only")
 	}
 	if admin == "" {
+		if runtime.ChainID() != "dev" {
+			panic("no admin: this realm was loaded without an origin caller")
+		}
 		admin = caller // test runners only: no origin at load time
 	}
 	if caller != admin {
@@ -80,16 +83,35 @@ func must(err error) {
 	}
 }
 
-// Render shows every patron's balances and the realm's integrity status.
-func Render(_ string) string {
+// MaxPatronsShown bounds the patrons Render lists on one page.
+const MaxPatronsShown = 50
+
+// Render shows the realm's integrity status and its patrons' balances, 50 to
+// a page: Render("") is the first page, Render("page/N") the Nth.
+func Render(path string) string {
 	self := "gno.land/r/stilesdev/tavernpoints/v2"
 	var b strings.Builder
 	b.WriteString("# Tavern Points v2\n\n")
 	b.WriteString("Integrity status: **" + stiles.StatusOf(self) + "**. " + stiles.ScopeSentence(self) + "\n\n")
 	total, left := eng.Budget()
 	b.WriteString("Budget: " + strconv.FormatInt(left, 10) + " of " + strconv.FormatInt(total, 10) + " credits left.\n\n")
-	b.WriteString("| Patron | Points | Credits | Claimed |\n|---|---|---|---|\n")
-	for _, a := range eng.Accounts() {
+	page := 1
+	if strings.HasPrefix(path, "page/") {
+		if n, err := strconv.Atoi(path[len("page/"):]); err == nil && n > 1 {
+			page = n
+		}
+	}
+	count := eng.AccountCount()
+	from := (page - 1) * MaxPatronsShown
+	if from >= count && count > 0 {
+		from, page = 0, 1
+	}
+	b.WriteString(strconv.Itoa(count) + " patrons")
+	if count > MaxPatronsShown {
+		b.WriteString(", page " + strconv.Itoa(page) + " (Render(\"page/N\") shows page N)")
+	}
+	b.WriteString(".\n\n| Patron | Points | Credits | Claimed |\n|---|---|---|---|\n")
+	for _, a := range eng.AccountsPage(from, MaxPatronsShown) {
 		b.WriteString("| " + a.Actor.String() + " | " + strconv.FormatInt(a.Points, 10) + " | " +
 			strconv.FormatInt(a.Credits, 10) + " | " + strconv.FormatInt(a.Claimed, 10) + " |\n")
 	}

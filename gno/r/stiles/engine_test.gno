@@ -298,7 +298,7 @@ func TestRenderEdges(t *testing.T) {
 	uassert.True(t, strings.HasPrefix(Render("finding/fnd-0"), "# Finding not found"))
 	uassert.Equal(t, "8bad5f…3a2b done", shortHashes("8bad5fbe9161ae19bc98a907a2b2ddfcf55b07a22882180ca035b746eba63a2b done"))
 	row := traceRow("step 3 h=3 attacker claim 100 -> ok | FAIL INV-4 | INV-4: a | b")
-	uassert.Equal(t, "| 3 | 3 | `attacker claim 100` | ok | **INV-4** | INV-4: a \\| b |\n", row)
+	uassert.Equal(t, "| 3 | 3 | `attacker claim 100` | ok | **INV-4** | INV-4\\: a \\| b |\n", row)
 }
 
 func TestJSONReads(t *testing.T) {
