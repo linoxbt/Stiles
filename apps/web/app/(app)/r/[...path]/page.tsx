@@ -42,6 +42,14 @@ function parse(segments: string[]): { path: string; page: Page } | null {
 }
 
 /** Optional data a page needs beyond the summary; each read fails on its own. */
+/** The page of the timeline holding record n: pages run back from the newest, PAGE_SIZE each. */
+function timelinePage(total: number, n: number): { start: number; end: number } {
+  if (total < 1) return { start: 1, end: 1 };
+  const k = Math.ceil((total - Math.min(Math.max(1, n), total) + 1) / PAGE_SIZE); // 1 = newest page
+  const end = total - (k - 1) * PAGE_SIZE;
+  return { start: Math.max(1, end - PAGE_SIZE + 1), end };
+}
+
 type Extra = { promises?: Promises | string; audit?: string; auditError?: string; page?: RecordPage | string; from?: number };
 const PAGE_SIZE = 25;
 
@@ -88,10 +96,11 @@ export default async function RealmPage({ params, searchParams }: {
   }
   if (page === "timeline" && s.status !== "UNREGISTERED") {
     const total = s.recordCount ?? 0;
-    // Newest page by default; ?from=N shows records N..N+24.
-    const from = Number.isInteger(fromParam) && fromParam >= 1 ? Math.min(fromParam, Math.max(1, total)) : Math.max(1, total - PAGE_SIZE + 1);
-    extra.from = from;
-    try { extra.page = await records(path, from, PAGE_SIZE); } catch (e) { extra.page = messageOf(e); }
+    // Pages are cut from the newest record back, 25 at a time, so they never
+    // overlap; the oldest page holds the remainder. ?from=N shows N's page.
+    const { start, end } = timelinePage(total, Number.isInteger(fromParam) ? fromParam : total);
+    extra.from = start;
+    try { extra.page = await records(path, start, Math.max(1, end - start + 1)); } catch (e) { extra.page = messageOf(e); }
   }
   if (s.status === "UNREGISTERED") {
     return (
@@ -371,11 +380,14 @@ function Audit({ s, path, x }: { s: Summary; path: string; x: Extra }) {
             <span className="mono small" style={{ marginLeft: "auto" }}>saved at block {rec.height}</span></div>
           {rec.first.length > 0 && <pre className="code small wrap-lines" style={{ marginTop: 10 }}>{rec.first.join("\n")}{rec.mismatches > rec.first.length ? `\n...and ${rec.mismatches - rec.first.length} more` : ""}</pre>}
         </div>
-      ) : <p className="muted" style={{ marginTop: 8 }}>No audit saved yet. Anyone can save one; it then appears in the timeline as a hash-linked record.</p>}
-      <div style={{ marginTop: 14 }}>
-        <SignAction label={rec ? "Save the next records on the record" : "Save the audit on the record"} pkgPath={config.stiles} func="RecordLiveAudit" args={[path]} />
-        <p className="small muted" style={{ marginTop: 6 }}>Each call audits up to 100 more records and costs gas; the realm&apos;s getter runs inside your transaction.</p>
-      </div>
+      ) : s.audit === undefined ? null : <p className="muted" style={{ marginTop: 8 }}>No audit saved yet. Anyone can save one; it then appears in the timeline as a hash-linked record.</p>}
+      {/* SummaryJSON has "audit" (null until saved) only on deployments that can save one. */}
+      {s.audit !== undefined ? (
+        <div style={{ marginTop: 14 }}>
+          <SignAction label={rec ? "Save the next records on the record" : "Save the audit on the record"} pkgPath={config.stiles} func="RecordLiveAudit" args={[path]} />
+          <p className="small muted" style={{ marginTop: 6 }}>Each call audits up to 100 more records and costs gas; the realm&apos;s getter runs inside your transaction.</p>
+        </div>
+      ) : <p className="small muted" style={{ marginTop: 6 }}>This deployment of Stiles predates saved audits; the replay below is still live.</p>}
       <div className="eyebrow" style={{ marginTop: 28 }}>Since then, replayed now</div>
       {x.auditError ? <p className="error" role="alert">The live audit could not run: {x.auditError}</p> : (
         <div style={{ marginTop: 10 }}>
@@ -397,7 +409,7 @@ function Timeline({ s, path, x }: { s: Summary; path: string; x: Extra }) {
   const from = x.from ?? 1;
   const shown = page ? [...page.records].reverse() : [];
   const to = from + (page?.records.length ?? 0) - 1;
-  const older = from > 1 ? Math.max(1, from - PAGE_SIZE) : 0;
+  const older = from > 1 ? from - 1 : 0; // any record of the previous page
   const newer = to < total ? to + 1 : 0;
   return (
     <div>
@@ -407,7 +419,7 @@ function Timeline({ s, path, x }: { s: Summary; path: string; x: Extra }) {
       <div className="row" style={{ marginTop: 12, justifyContent: "space-between" }}>
         <span className="small muted">Records {page && page.records.length ? `${from}–${to}` : "none"} of {total}</span>
         <span className="row" style={{ gap: 12 }}>
-          {newer > 0 && <Link className="link-accent small" href={href(path, "timeline") + "?from=" + Math.min(newer, Math.max(1, total - PAGE_SIZE + 1))}>← Newer</Link>}
+          {newer > 0 && <Link className="link-accent small" href={href(path, "timeline") + "?from=" + newer}>← Newer</Link>}
           {older > 0 && <Link className="link-accent small" href={href(path, "timeline") + "?from=" + older}>Older →</Link>}
           <a className="link-accent small" href={"/api/records?path=" + encodeURIComponent(path)} download>Export all (JSON)</a>
         </span>

@@ -29,5 +29,12 @@ tx() {
   fi
 }
 
-# query <path> <data>: a free read; prints the result, empty on error.
-query() { gnokey query "$1" -remote "$REMOTE" -data "$2" 2>/dev/null || true; }
+# query <path> <data>: a free read; prints the result, empty on any error.
+# gnokey prints node errors ("--= Error =--") on stdout, and a missing package
+# is such an error: it must never be mistaken for a real answer.
+query() {
+  local out
+  out="$(gnokey query "$1" -remote "$REMOTE" -data "$2" 2>/dev/null)" || return 0
+  grep -q -- '--= Error =--' <<<"$out" && return 0
+  printf '%s' "$out"
+}

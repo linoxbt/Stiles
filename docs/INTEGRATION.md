@@ -16,7 +16,13 @@ if !stiles.IsVerified(target) {
 Other reads, all free and non-crossing: `StatusOf`, `Flags` (e.g. `RULE_CHANGE_PENDING`),
 `ScopeSentence`, `OpenFindings(path, spec.High)`, `ActiveRules`, `ActiveVersion`,
 `PendingRules`, `Latest`, `RecordsText`, `RunTrace`, `RunSummary`, `FindingText`,
-`AuditLive`, and `RealmsJSON(from, limit)` (pages of up to 50) / `SummaryJSON` / `RunJSON` for front ends.
+`AuditLive(path, from, limit)`, `VerifiedSince` (the block of the suite pass behind VERIFIED,
+0 if not verified: require a minimum age), `Coverage` (the invariant IDs the realm checks: make
+sure the promise you rely on is one of them), `FindingIDsPage(path, from, limit)` / `FindingCount(path)`, `PredecessorOf` (a link the predecessor's
+admin confirmed) vs `ClaimedPredecessor` (what the realm named; only a claim), and
+`RealmsJSON(from, limit)` (pages of up to 50) / `SummaryJSON` / `RunJSON` for front ends.
+`RecordLiveAudit(path)` is the one write here: anyone can call it to save the next 100 records
+of the live audit as a hash-linked record.
 
 Statuses: UNREGISTERED, REGISTERED, UNTESTED, **VERIFIED**, OUTDATED, VIOLATION_CONFIRMED,
 SUPERSEDED. Only VERIFIED makes `IsVerified` true. To refuse realms mid rule change, also

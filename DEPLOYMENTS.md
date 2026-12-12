@@ -1,6 +1,41 @@
 # Deployments
 
-## Onyx (deployed Dec 11)
+## Status (Dec 12)
+
+The live site reads the **Dec 11 deployment** below. Its contracts are the `gno/` tree as of
+commit `4d7577b`, before the second audit's contract fixes (commit `58879a4`).
+
+The fixed contracts were published on Dec 12 under a second namespace,
+`g1hwq96k2m4ault3ncptcfwxj4rphkqfxtl3ap32` (heights 1801557–1801566), but they are not live:
+between the two deploys Onyx switched its VM parameter `code_submission_policy` to `inert`.
+Since then every new package is parked until one of the chain's `pkg_approvers` (the gno core
+team) enables it with `MsgEnablePackage`. The addpkg transactions succeed, charge no storage
+deposit, and the packages appear only in `vm/qinertpaths`:
+
+```sh
+gnokey query params/vm:p:code_submission_policy -remote https://rpc.onyx.testnets.gno.land:443
+gnokey query vm/qinertpaths -data gno.land/r/g1hwq96k2m4ault3ncptcfwxj4rphkqfxtl3ap32 -remote https://rpc.onyx.testnets.gno.land:443
+```
+
+Once they are enabled: run `NS=g1hwq96k2m4ault3ncptcfwxj4rphkqfxtl3ap32 KEY=stiles-admin2 GO=1 ./scripts/seed.sh`,
+replay the demo (`docs/DEMO.md`), set `NEXT_PUBLIC_STILES` on Vercel to
+`gno.land/r/g1hwq96k2m4ault3ncptcfwxj4rphkqfxtl3ap32/stiles` and redeploy. The web app reads
+both deployments; on the older one it hides "save the audit", which those contracts lack.
+
+| Package (second namespace) | Height | Tx hash |
+|---|---|---|
+| `p/.../stiles/rules` | 1801557 | `JY1m/UKnwWdiLvN8Fp0wDosY/QOkLfA5GXuo6GaaaPI=` |
+| `p/.../stiles/spec` | 1801558 | `Wov2bV+x/wzWaKD80oAiWSkQHNtFMCku+btnwdbMdDw=` |
+| `r/.../stiles` | 1801559 | `ISqOo2gKbb2RWZgiA0ZsCRHvjcRthH64OTiLGDUyI9o=` |
+| `p/.../tavernpoints/v1` | 1801560 | `DRS4S9/goJWCddciq4jlqGp1clAiahpl0zDpqLtdBPM=` |
+| `p/.../tavernpoints/v1/harness` | 1801561 | `1/Lpf4RCEdyWt+CIdMTpku1MBUU0LQeWx8ZB/bjjW6I=` |
+| `r/.../tavernpoints/v1` | 1801562 | `a0Dn4dfUKypL2suacPIDMZLmktKp0f4e2Z4etAV8de8=` |
+| `p/.../tavernpoints/v2` | 1801563 | `6RiIQLd08RP/vMSp6IuYd9LH16kWdcMgOHaHrq6i814=` |
+| `p/.../tavernpoints/v2/harness` | 1801564 | `FoFpfoxZF4McWghlabUSth2kIZxLYU8AqlVeTNRWOJI=` |
+| `r/.../tavernpoints/v2` | 1801565 | `i6iVi0rzco8I8NsC5T6h2/71IUXtQeeCuqMuBjqDXPI=` |
+| `r/.../tavernvault` | 1801566 | `nPNaJrcaPpZfow0FxCM1LKro5kGTWAIlJgJHiDaMx5c=` |
+
+## Onyx (deployed Dec 11, live)
 
 Namespace `g163mvadwwuelhs7ygjxzedlkcyyc8le5mv0h2yv` (the deploy key's address; it is the admin of both Tavern Points realms).
 Explorer: https://onyx.testnets.gno.land/r/g163mvadwwuelhs7ygjxzedlkcyyc8le5mv0h2yv/stiles
@@ -74,8 +109,6 @@ The Vercel project `stiles` in the `linoxbt1` workspace is linked to `linoxbt/St
 `gno.land/r/g163mvadwwuelhs7ygjxzedlkcyyc8le5mv0h2yv/stiles`. The values are baked in at build time, so a
 change needs a redeploy. Branch (preview) deploys are off: only `main` deploys.
 
-`apps/web/netlify.toml` is kept for the Netlify project `stiles-gno`, which was set up but
-never deployed.
 
 ## Measured costs (local node, Dec 10)
 
@@ -96,13 +129,8 @@ From `scripts/e2e.sh`, after the audit fixes:
 
 Storage deposit is 100 ugnot per byte, so a Run locks about 1 GNOT, a six-scenario RunSuite
 about 1.9 GNOT, and deploying everything about 21 GNOT. Fees are small next to that: a Run
-sent from the web app pays 0.15 GNOT (150M gas wanted), a RunSuite or ConfirmSuccessor 1 GNOT.
+sent from the web app pays 0.15 GNOT (150M gas wanted), a ConfirmSuccessor 1 GNOT and a
+RunSuite 2 GNOT (2B gas wanted, enough for the worst case below).
 A Run grows from about 21M to 26M gas after 300 runs on the same realm (the dedupe index is
 an AVL tree). The cap-limited worst case, ten 32-step scenarios in one RunSuite, is about
 870M gas ([SECURITY.md](SECURITY.md)).
-
-## Deployed paths and transaction hashes
-
-| Package | Path | Tx hash |
-|---|---|---|
-| (fill in after deploy) | | |

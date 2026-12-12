@@ -44,7 +44,10 @@ export default function Page() {
                     ["Simulate(path, scenario)", "a free run that writes nothing; equals RunTrace of a later Run"],
                     ["RunTrace(id) · RunSummary(id) · FindingText(id)", "the evidence"],
                     ["RecordsText(path, from, limit) · RecordHash(…)", "the hash-linked history, recomputable off-chain"],
-                    ["AuditLive(path, from, limit)", "the production ledger replayed against the rules"],
+                    ["AuditLive(path, from, limit)", "the production ledger replayed against the rules; RecordLiveAudit(path) saves it"],
+                    ["VerifiedSince(path) · Coverage(path)", "the block of the suite pass behind VERIFIED, and the promises the realm checks"],
+                    ["PredecessorOf(path) · ClaimedPredecessor(path)", "a confirmed successor link vs. a mere claim"],
+                    ["FindingIDsPage(path, from, limit) · FindingCount(path)", "every finding, 50 per page"],
                     ["RealmsJSON(from, limit) · SummaryJSON(path) · RunJSON(id)", "one query per page for front ends; a realms page holds at most 50"],
                   ].map(([a, b]) => <tr key={a}><td><code>{a}</code></td><td className="muted">{b}</td></tr>)}
                 </tbody>

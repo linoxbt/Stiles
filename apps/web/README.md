@@ -20,6 +20,7 @@ Every view is its own page with its own URL; nothing is an anchor on a long page
 | `/r/<realm path>/-/audit` | The live audit: production actions replayed against the rules |
 | `/r/<realm path>/-/timeline` | The hash-linked record timeline, its chain recomputed in the browser |
 | `/r/<realm path>/-/integrate` | The snippet to gate on this realm from your own |
+| `/r/<realm path>/-/admin` | Admin actions: propose or cancel rules, add a scenario, confirm a successor |
 | `/runs/<id>` | One run: trace table (first failing step pinned), evidence hash recomputed in the browser, a reproduce command |
 | `/verify?path=` | What `IsVerified` / `StatusOf` return, with a snippet to gate a realm |
 | `/docs` | Docs overview, with `/docs/consume` (the check, the reads, statuses), `/docs/integrate` (engine/harness contract, rules text, scenarios) and `/docs/lifecycle` (rule changes, successors) |
@@ -44,7 +45,7 @@ runs. Type is Schibsted Grotesk for headings, Hanken Grotesk for text and IBM Pl
 labels, on warm paper with a signal red and a verified green. Only the design language is
 reused: no template code, text or assets. Light and dark themes.
 
-The landing page (`app/page.tsx`) is the only page with the footer, and it has no app
+The landing page (`app/(home)/page.tsx`, with its own loading screen) is the only page with the footer, and it has no app
 navigation, only an "Open the app" button. Every other page lives in the `app/(app)` route
 group, whose layout adds the app header and a sidebar on the right: a fixed column on wide
 screens, and a panel that slides in from the right edge, from the menu button, on narrow ones.

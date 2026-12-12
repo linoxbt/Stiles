@@ -36,7 +36,7 @@ Paths below use the placeholder namespace; replace `stilesdev` with the deployed
 
 ## The transactions (gnokey fallback)
 
-Common flags: `-gas-wanted 100000000 -gas-fee 100000ugnot -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443`. `Run` needs `-gas-wanted 150000000 -gas-fee 150000ugnot`; `RunSuite` and `ConfirmSuccessor` need `-gas-wanted 1000000000 -gas-fee 1000000ugnot`.
+Common flags: `-gas-wanted 100000000 -gas-fee 100000ugnot -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443`. `Run` needs `-gas-wanted 150000000 -gas-fee 150000ugnot`; `ConfirmSuccessor` needs `-gas-wanted 1000000000 -gas-fee 1000000ugnot` and `RunSuite` `-gas-wanted 2000000000 -gas-fee 2000000ugnot`. Use two keys, as the table says: the judge is not the admin, so the video shows that anyone can test a realm.
 
 | Tx | Signer | Call |
 |---|---|---|
@@ -50,6 +50,7 @@ Common flags: `-gas-wanted 100000000 -gas-fee 100000ugnot -broadcast -chainid on
 | 6 | judge | `-pkgpath $ST -func RunSuite -args $V2` |
 | 6b | judge | `-pkgpath $ST -func RunSuite -args $V2` (after activation) |
 | 7 | judge | `-pkgpath $VAULT -func Enroll -args $V2` |
+| 8 | judge | `-pkgpath $ST -func RecordLiveAudit -args $V1` (saves the live audit as a record; optional) |
 
 Free checks between steps: `gnokey query vm/qeval -remote https://rpc.onyx.testnets.gno.land:443 -data "$ST.StatusOf(\`$V1\`)"`.
 

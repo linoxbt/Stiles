@@ -20,7 +20,8 @@ must_read() {
 }
 status=""
 [ "${GO:-0}" = 1 ] && status="$(must_read "$st.StatusOf(\"$v1\")")"
-if [ -n "$status" ] && ! grep -q UNREGISTERED <<<"$status"; then
+# Skip only on a positive answer: a known status other than UNREGISTERED.
+if grep -qE '"(REGISTERED|UNTESTED|VERIFIED|OUTDATED|VIOLATION_CONFIRMED|SUPERSEDED)"' <<<"$status"; then
   echo "# $v1 is already registered; skipping registration"
 else
   tx 100000000 call -pkgpath "$v1" -func RegisterWithStiles
@@ -29,7 +30,9 @@ fi
 suite=""
 [ "${GO:-0}" = 1 ] && suite="$(must_read "$st.SuiteText(\"$v1\")")"
 while IFS='|' read -r class text; do
-  if [ -n "$suite" ] && grep -qF "$text" <<<"$suite"; then
+  # SuiteText lines are "<hash> <class> <text>"; qeval escapes the newlines.
+  # Match the whole entry, so a scenario that is a prefix of another counts.
+  if grep -qF " $class $text\\n" <<<"$suite" || grep -qF " $class $text\"" <<<"$suite"; then
     echo "# already in the suite: $text"
     continue
   fi

@@ -50,7 +50,9 @@ export default async function Realms({ searchParams }: { searchParams: Promise<{
             <div className="legend"><span><i style={{ background: "var(--ok-bar)" }} />Pass</span><span><i style={{ background: "var(--bad-bar)" }} />Violation</span><span><i style={{ background: "var(--line)" }} />No run</span></div>
           </div>
           {error && <p className="error" role="alert">{error}</p>}
-          {!error && list.length === 0 && <div className="card card-pad muted">No realms yet. A realm registers itself from its own code with <code>stiles.Register</code>.</div>}
+          {!error && list.length === 0 && (total > 0
+            ? <div className="card card-pad muted">There are {total} realm{total === 1 ? "" : "s"}, none from number {from + 1} on. <Link href="/realms">Back to the first page</Link>.</div>
+            : <div className="card card-pad muted">No realms yet. A realm registers itself from its own code with <code>stiles.Register</code>.</div>)}
           {list.length > 0 && (
             <div className="card rows">
               {list.map((s) => (

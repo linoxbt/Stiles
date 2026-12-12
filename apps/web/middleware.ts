@@ -7,12 +7,14 @@ import { FINDING_RE, PATH_RE, REALM_PAGES, RUN_RE } from "@/lib/ids";
 //    that carry it (Next's own, and the theme script) may run, so an injected
 //    inline script can't. Next reads the nonce from the request header.
 // 2. Malformed run, finding and realm links get the in-app 404 page with a
-//    real 404 status. Run and finding pages don't stream, so a well-formed id
-//    that doesn't exist gets its 404 status from the page itself.
+//    real 404 status. Run and finding pages don't stream (no loading.tsx
+//    above them), so a well-formed id that doesn't exist gets its 404 status
+//    from the page itself.
 function malformed(pathname: string): boolean {
   const parts = pathname.split("/").filter(Boolean);
   try {
     const seg = parts.map(decodeURIComponent);
+    if (seg[0] === "missing") return true; // the rewrite target itself
     if (seg[0] === "runs") return !(seg.length === 2 && RUN_RE.test(seg[1]));
     if (seg[0] === "findings") return !(seg.length === 2 && FINDING_RE.test(seg[1]));
     if (seg[0] === "r") {

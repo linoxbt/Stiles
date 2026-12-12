@@ -1,6 +1,6 @@
-# Security review (Phase 7, revised after the Dec 10 audit)
+# Security review (Phase 7, revised after the Dec 10 and Dec 12 audits)
 
-Reviewed Dec 7, 2026, and revised Dec 10, 2026 after an independent audit, against the Gno security guide
+Reviewed Dec 7, 2026, and revised Dec 10 and Dec 12, 2026 after two independent audits, against the Gno security guide
 (`docs/resources/gno-security-guide.md`, gno `9f436b7`) and the spec's threat model
 (Section 10). Every claim below has a test; the test names are in brackets.
 
@@ -44,7 +44,7 @@ storage authority. What a malicious harness can and can't do:
 - **Burn gas:** yes, at the caller's expense. Caps on steps (32), invariants (9; the 870M worst case below was measured with 12, so it is conservative), suite size (10)
   and text (2,000 bytes) bound honest harnesses; the worst case allowed, registration and ten AddToSuite calls included, is about 870M gas
   [`z4_gas_worst_case_filetest.gno`], under the 3B block limit. Callers set `-gas-wanted`
-  themselves (the web app and scripts ask for 1B on RunSuite).
+  themselves (the web app asks for 2B on RunSuite).
 - **Publish markup or fake IDs:** no. Invariant IDs must be 1-16 of `A-Z 0-9 -`, unique and not
   `RULES-REPRODUCE`; severities must be defined; every invariant needs a Check and a one-line
   description without `|` or a backtick. Anything else aborts with `ERR_HARNESS`
@@ -52,33 +52,55 @@ storage authority. What a malicious harness can and can't do:
 
 The ledger getter is realm-declared, so it runs under the target realm's authority (borrow rule
 #1) and can't write Stiles' state. A dishonest getter can still lie about its own ledger, which
-is why the live audit only proves consistency with what the realm reports.
+is why the live audit only proves consistency with what the realm reports. Pages never call the
+getter: the audit section shows the saved checkpoint, so a getter that panics can't take a
+realm's page down [`TestAuditRenderAbortsOnLedger`].
 
 ## Other properties tested
 
 - Registration only by the realm itself; users are refused [`TestRegisterRejectsUser`].
 - Successor links need the predecessor admin's direct confirmation, so they can't be claimed or
-  blocked by another realm [`TestSuccessorLink`]. The successor inherits one regression
-  scenario per broken invariant (the scenario of its first finding). A harness has at most 9
-  invariants, plus RULES-REPRODUCE, so the regressions always fit an empty suite (10): filing
-  more findings can't block the link [`TestSuccessorCannotBeBlockedByFindings`,
-  `TestRegressionsFitAnEmptySuite`]. A link that would drop a regression because the
-  successor's own scenarios fill its suite is refused with `ERR_SUITE_FULL`
-  [`TestInheritanceNeedsRoom`]; confirm a successor before adding to its suite.
+  blocked by another realm [`TestSuccessorLink`]. Until then a realm's claimed predecessor is
+  only a claim: `PredecessorOf` and `SummaryJSON.prev` stay empty, and pages say "claims to
+  succeed" [`TestPredecessorNeedsConfirmation`, `TestAuditSquatterPredecessor`,
+  `TestAuditUnconfirmedPredecessorShown`].
+- Regressions follow the whole line, not one generation: a successor inherits every regression
+  its predecessor was required to keep, plus one per invariant broken on the predecessor, so a
+  bug fixed in v2 can't quietly return in v3 [`TestLineageKeepsRegressions`,
+  `TestAuditSecondGenerationDodge`]. The successor's harness must still check every broken
+  invariant, or the link is refused with `ERR_MISSING_INVARIANT`. A harness has at most 9
+  invariants, so the regressions always fit an empty suite (10) and filing more findings can't
+  block the link [`TestSuccessorCannotBeBlockedByFindings`, `TestRegressionsFitAnEmptySuite`].
+  A link that would drop a regression because the successor's suite is full is refused with
+  `ERR_SUITE_FULL` [`TestInheritanceNeedsRoom`]; confirm a successor before adding to its suite.
+- A realm's promises are listed once, at registration and when a rule version activates, and
+  pages show that list; a harness can't change what a page claims between runs.
+- RUN, FINDING and SUITE_PASS records carry the hash of the evidence they summarise, so the
+  hash chain binds the trace and not just the verdict [`TestAuditRecordsDoNotBindEvidence`].
+  A rule version's activation is itself a record (`RULES_ACTIVATED`) [`TestActivationIsRecorded`].
 - Declared engine and harness paths must be plain `gno.land/p/<ns>/<name>` paths (a-z, 0-9,
   `_`), so they can't carry markup, newlines or another host into pages and links
   [`TestRegisterGuards`]. The web app links only such paths.
-- Reads stay bounded: `RealmsJSON(from, limit)` pages at 50 realms, realm pages and
-  `SummaryJSON` show the newest 50 findings with the total [`TestReadsAreBounded`].
+- Reads stay bounded: `RealmsJSON(from, limit)` and `FindingIDsPage(from, limit)` page at 50,
+  realm pages and `SummaryJSON` show the newest 50 findings and 20 rule versions with the
+  totals [`TestReadsAreBounded`]; the vault lists its newest 50 enrollments and Tavern Points
+  pages its patrons 50 at a time.
 - Scenario args may use only `A-Z a-z 0-9 _ . : -`, `wait` never takes an actor, and every
   accepted scenario re-encodes to itself, so stored text can't carry markup, shell quotes or
   a second meaning [`TestParseErrors`, `TestCanonicalRoundTrip`].
-- Pages never echo a raw URL path; free-text table cells escape markdown, and the only other
+- Pages never echo a raw URL path; free-text table cells escape markdown and anything that
+  could autolink (`:`, `@`, `www.`), and the only other
   strings rendered are validated (paths, IDs, invariant IDs, canonical scenarios); the reproduce command is only
   printed when every character is shell- and Gno-string-safe [`TestRenderEscaping`].
 - Run and finding IDs have exactly one spelling (`run-12`, never `run-012`) [`TestStrictIDs`].
-- The live audit checks each record's rule version against the version active at its height
-  and says when it stops before the end of the ledger [`TestAuditLiveChecksVersionsAndCoverage`].
+- The live audit checks that each ledger record carries the next sequence number, that its rule
+  version is the one active at its height, that heights never go back, and that its points
+  match the rules; mismatches are reported by real ledger position, so a forged sequence
+  number can't hide one [`TestAuditLiveChecksVersionsAndCoverage`, `TestAuditSeqZeroHidesMismatch`].
+  `RecordLiveAudit` saves the progress as a hash-linked record, 100 ledger records per call
+  [`TestRecordLiveAudit`].
+- The vault refuses a realm whose rules are about to change (`RULE_CHANGE_PENDING`), as well as
+  any realm that isn't VERIFIED [`TestEnrollFollowsStiles`, `TestEnrollRefusesPendingRules`].
 - Rule changes wait `MinDelay` (floor 10 blocks; the demo uses 20 on v1 and 25 on v2) and are visible as `RULE_CHANGE_PENDING`
   [`TestProposeRulesAuthorization`, `TestActivationByHeight`].
 - Status is computed, never set [`TestStatusTransitions`, `TestSuiteV1ThenFixedV2`].
@@ -101,7 +123,12 @@ is why the live audit only proves consistency with what the realm reports.
 - Storage: records, runs and findings are chunked lists (32 lines per chunk) and run/finding
   dedupe is an avl tree, so a write rewrites one chunk and an O(log n) path. Measured on an
   in-memory node, a Run costs 20.8M gas on a fresh realm and 26.1M after 300 earlier runs.
-- The live audit replays at most 200 records from the start of the ledger (Replay is O(n^2)).
+- One live audit reads at most 100 ledger records (200 records measured 175–218M gas, at the
+  200M query limit). The free `AuditLive` continues from the saved checkpoint, so a long ledger
+  needs repeated `RecordLiveAudit` calls; the page says where the audit stopped. Scoring is
+  incremental (O(n log n) per pass).
 - `tavernpoints` takes its admin from the `addpkg` origin. Test runners load realms without an
-  origin; then the first direct user call to `RegisterWithStiles` becomes admin. On chain the
-  origin is always set, so that branch never runs.
+  origin, so there the first direct user call to `RegisterWithStiles` becomes admin; that
+  fallback panics on any chain but `dev`.
+- Whoever files the first finding for a broken invariant picks the scenario a successor
+  inherits for it. It can't hide the attack: anyone can still run it against the successor.
