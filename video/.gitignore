@@ -1,0 +1,11 @@
+hd/
+vo/
+frames/
+prev/
+*.wav
+*.mp4
+*.png
+*.jpg
+plan.json
+cues.json
+motion/plan.js

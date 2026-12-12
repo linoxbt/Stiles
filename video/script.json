@@ -1,0 +1,13 @@
+[
+ ["s01","Every smart contract makes promises. Balances never go negative. Nobody earns more than they should. But after launch, who actually checks?"],
+ ["s02","Today, an audit is a snapshot. A report, signed once, then left behind while the code, and the rules around it, keep changing."],
+ ["s03","Stiles is an integrity protocol for Gno realms. A realm publishes its rules, and the promises its logic keeps, as data on chain. Then anyone can try to break them."],
+ ["s04","A test is a scenario: a short script of actions. Stiles runs it inside a single transaction, on a throwaway copy of the engine, and checks every promise after every step. Production state is never touched."],
+ ["s05","Meet Tavern Points, our demo realm, live on the Onyx testnet. A stranger submitted four steps. At step three, promise INV-4 broke. The chain confirmed the violation, and that finding is permanent."],
+ ["s06","A vault that depends on Tavern Points asks one question: is this realm verified? For version one, the answer is no. The deposit is refused, and the refusal is on the record too."],
+ ["s07","The developer ships version two, and links it as the successor. Version two inherits the attack as a regression test, passes all six scenarios, and becomes Verified. Version one is marked Superseded. Never silently forgotten."],
+ ["s08","Rules change too. A new rules version waits in public before it applies. The moment it activates, version two turns Outdated, with no transaction at all, until it is tested again."],
+ ["s09","Every registration, run, finding and handover becomes an append-only, hash-linked record. Your browser recomputes the chain itself, so the history can be checked without trusting anyone. Including us."],
+ ["s10","Integrating takes one line. Call Is Verified before you trust a realm, and get the exact scope that comes with the answer."],
+ ["s11","Stiles. Realms make promises. The chain tests them. Live now, on Gno."]
+]

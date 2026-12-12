@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:SG;font-weight:500;src:url(../../apps/web/node_modules/@fontsource/schibsted-grotesk/files/schibsted-grotesk-latin-500-normal.woff2)}
+@font-face{font-family:SG;font-weight:600;src:url(../../apps/web/node_modules/@fontsource/schibsted-grotesk/files/schibsted-grotesk-latin-600-normal.woff2)}
+@font-face{font-family:SG;font-weight:700;src:url(../../apps/web/node_modules/@fontsource/schibsted-grotesk/files/schibsted-grotesk-latin-700-normal.woff2)}
+@font-face{font-family:HG;font-weight:400;src:url(../../apps/web/node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-400-normal.woff2)}
+@font-face{font-family:HG;font-weight:500;src:url(../../apps/web/node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-500-normal.woff2)}
+@font-face{font-family:HG;font-weight:600;src:url(../../apps/web/node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-600-normal.woff2)}
+@font-face{font-family:PM;font-weight:400;src:url(../../apps/web/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2)}
+@font-face{font-family:PM;font-weight:500;src:url(../../apps/web/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2)}
+:root{--paper:#f3f1ea;--band:#e5e4dd;--card:#fbfaf6;--ink:#111312;--muted:#525450;--faint:#7b7d78;--line:#dcdad2;--line2:#c4c4bd;
+--accent:#e5432a;--accent2:#ef553b;--panel:#0b0c0c;--dpaper:#111312;--dcard:#1a1d1b;--dline:#2c302d;--dtext:#f3f1ea;--dmuted:#8e918b;
+--ok:#0f6b4a;--okt:#e1ece5;--dok:#52b98a;--warn:#835509;--warnb:#c98a1f;--warnt:#f4ead3;--dwarn:#e0a243;--sup:#6d4f6a;--supt:#ede4ea;--badt:#f8e3dd;--bad:#ad2e1b}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
+body{font-family:HG,sans-serif;-webkit-font-smoothing:antialiased;color:var(--ink)}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--panel)}
+.scene{position:absolute;inset:0;overflow:hidden;visibility:hidden}
+.cam{position:absolute;inset:0;transform-origin:50% 50%}
+.dark{background:var(--panel);color:var(--dtext)}
+.paper{background:var(--paper);color:var(--ink)}
+.grid{position:absolute;inset:-200px;background-image:linear-gradient(var(--gl) 1px,transparent 1px),linear-gradient(90deg,var(--gl) 1px,transparent 1px);background-size:48px 48px}
+.dark .grid{--gl:rgba(243,241,234,.045)} .paper .grid{--gl:rgba(17,19,18,.05)}
+.abs{position:absolute}
+.disp{font-family:SG;font-weight:600;letter-spacing:-.045em;line-height:1.0}
+.mono{font-family:PM;font-weight:500}
+.eye{font-family:PM;font-weight:500;font-size:19px;letter-spacing:.16em;text-transform:uppercase;display:flex;align-items:center;gap:14px}
+.eye::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px rgba(229,67,42,.18)}
+.wm{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em;margin-bottom:-.08em}
+.wi{display:inline-block;will-change:transform}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 2px rgba(17,19,18,.05),0 24px 60px -28px rgba(17,19,18,.35)}
+.dcard{background:var(--dcard);border:1px solid var(--dline);border-radius:18px;box-shadow:0 30px 80px -30px rgba(0,0,0,.8)}
+.chip{font-family:PM;font-weight:500;font-size:16px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line2);padding:6px 12px;border-radius:8px;display:inline-block;white-space:nowrap}
+.dark .chip{border-color:#3b403c}
+.pill{display:inline-flex;align-items:center;gap:14px;font-family:SG;font-weight:600;font-size:30px;letter-spacing:-.02em;padding:14px 26px;border-radius:14px;border:1px solid;white-space:nowrap}
+.pill i{width:14px;height:14px;border-radius:50%;background:currentColor;box-shadow:0 0 0 6px color-mix(in srgb,currentColor 18%,transparent)}
+.p-ok{color:var(--ok);background:var(--okt);border-color:#b9d3c3}
+.p-bad{color:var(--bad);background:var(--badt);border-color:#eebcae}
+.p-warn{color:var(--warn);background:var(--warnt);border-color:#e3cf9f}
+.p-sup{color:var(--sup);background:var(--supt);border-color:#d6c4d1}
+.p-neu{color:#4d5560;background:#e6e7e3;border-color:#cfd1cc}
+.dark .p-ok{color:var(--dok);background:#13261d;border-color:#24503a}
+.dark .p-bad{color:#f37b63;background:#321711;border-color:#6b2a1d}
+.dark .p-warn{color:var(--dwarn);background:#2e2310;border-color:#5c4718}
+.dark .p-neu{color:#a2acb8;background:#1f2329;border-color:#353b44}
+.code{font-family:PM;font-size:25px;line-height:1.75;white-space:pre}
+.ln{color:#5b5f5a;display:inline-block;width:42px}
+.k{color:#f07a62}.s{color:#9fd3b4}.f{color:#e9d7a8}.c{color:#6f746d}
+.rl{position:absolute;width:3px;background:var(--accent);box-shadow:0 0 18px 2px rgba(229,67,42,.55)}
+#wipe{position:absolute;top:0;bottom:0;width:4px;background:var(--accent);box-shadow:0 0 40px 8px rgba(229,67,42,.6),0 0 6px 1px #fff;z-index:50;opacity:0}
+#grain{position:absolute;inset:0;z-index:60;opacity:.07;mix-blend-mode:overlay;pointer-events:none;background-size:256px 256px}
+#vig{position:absolute;inset:0;z-index:59;pointer-events:none;background:radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(0,0,0,.38) 100%)}
+#hud{position:absolute;inset:0;z-index:55;pointer-events:none;font-family:PM;font-weight:500;font-size:16px;letter-spacing:.14em;text-transform:uppercase}
+#hud .tl{position:absolute;left:64px;top:46px;display:flex;align-items:center;gap:14px}
+#hud .tr{position:absolute;right:64px;top:46px}
+#hud .bl{position:absolute;left:64px;bottom:42px;display:flex;gap:12px;align-items:center}
+#hud .br{position:absolute;right:64px;bottom:42px}
+#hud .live{width:9px;height:9px;border-radius:50%;background:var(--accent)}
+#flash{position:absolute;inset:0;z-index:58;background:#fff;opacity:0;pointer-events:none}
+#rflash{position:absolute;inset:0;z-index:57;background:radial-gradient(ellipse at 50% 50%,rgba(229,67,42,.0),rgba(229,67,42,.55));opacity:0;pointer-events:none}
+.step{display:grid;grid-template-columns:150px repeat(5,92px);align-items:center;height:78px;border-top:1px solid var(--dline)}
+.cell{width:46px;height:46px;border-radius:12px;border:1px solid #333834;display:grid;place-items:center;margin:auto;font-family:PM;font-size:22px;color:transparent}
+.cell.ok{background:#13261d;border-color:#2f9a6a;color:var(--dok)}
+.cell.bad{background:#4a170f;border-color:var(--accent);color:#fff;box-shadow:0 0 24px rgba(229,67,42,.7)}
+.shot{position:absolute;border-radius:16px;overflow:hidden;box-shadow:0 50px 120px -30px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.12)}
+.shot img{display:block;width:100%}
+.browser{background:#e9e7e0;height:44px;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid #d6d4cc}
+.browser b{width:13px;height:13px;border-radius:50%;background:#cfccc3}
+.browser span{margin-left:18px;font-family:PM;font-size:16px;color:#6a6c67;background:#f6f5f0;border-radius:8px;padding:5px 16px;flex:0 0 auto}
+.rec{position:absolute;width:300px;height:190px;padding:22px 24px}
+.rec .ty{font-family:PM;font-size:15px;letter-spacing:.12em;color:var(--faint)}
+.rec .nm{font-family:SG;font-weight:600;font-size:27px;letter-spacing:-.02em;margin-top:10px;white-space:nowrap}
+.rec .hs{font-family:PM;font-size:15px;color:var(--faint);margin-top:14px;line-height:1.6}
+.tick{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--okt);color:var(--ok);font-family:PM;font-weight:500;font-size:20px;border:1px solid #b9d3c3}
+</style></head>
+<body><div id="stage">
+
+<!-- A: promises (dark) -->
+<section class="scene dark" id="A"><div class="cam" id="Acam"><div class="grid"></div>
+ <div class="rl" id="Arl" style="left:1268px;top:0;height:1080px"></div>
+ <div class="abs disp" id="A1" style="left:150px;top:250px;font-size:132px;width:1000px">Every smart contract makes promises.</div>
+ <div class="abs dcard" id="Ac1" style="left:1060px;top:300px;width:560px;padding:26px 30px;display:flex;gap:20px;align-items:flex-start">
+  <div style="width:44px;height:44px;border-radius:50%;border:2px solid var(--dok);display:grid;place-items:center;color:var(--dok);flex:none" class="mono">✓</div>
+  <div><div class="mono" style="font-size:16px;letter-spacing:.14em;color:var(--dmuted)">INV-3 · CRITICAL · KEPT</div><div style="font-size:30px;margin-top:8px;font-weight:500">The budget never goes negative</div></div></div>
+ <div class="abs dcard" id="Ac2" style="left:1060px;top:480px;width:560px;padding:26px 30px;display:flex;gap:20px;align-items:flex-start">
+  <div style="width:44px;height:44px;border-radius:50%;border:2px solid var(--dok);display:grid;place-items:center;color:var(--dok);flex:none" class="mono">✓</div>
+  <div><div class="mono" style="font-size:16px;letter-spacing:.14em;color:var(--dmuted)">INV-2 · CRITICAL · KEPT</div><div style="font-size:30px;margin-top:8px;font-weight:500">Nobody holds more credits than points they earned</div></div></div>
+ <div class="abs dcard" id="Ac3" style="left:1060px;top:700px;width:560px;padding:26px 30px;display:flex;gap:20px;align-items:flex-start">
+  <div style="width:44px;height:44px;border-radius:50%;border:2px solid #f37b63;display:grid;place-items:center;color:#f37b63;flex:none" class="mono">?</div>
+  <div><div class="mono" style="font-size:16px;letter-spacing:.14em;color:var(--dmuted)">INV-4 · HIGH · UNCHECKED</div><div style="font-size:30px;margin-top:8px;font-weight:500">Every claim is recorded</div></div></div>
+ <div class="abs disp" id="A2" style="left:150px;top:700px;font-size:96px;color:var(--dtext)">Who actually <span style="position:relative">checks?<svg class="abs" style="left:0;bottom:-18px;width:100%;height:20px;overflow:visible" viewBox="0 0 100 10" preserveAspectRatio="none"><path id="Aul" d="M1 6 C 30 2, 70 9, 99 4" stroke="#e5432a" stroke-width="3.2" fill="none" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" vector-effect="non-scaling-stroke" style="stroke-width:7px"/></svg></span></div>
+</div></section>
+
+<!-- B: audit snapshot (paper) -->
+<section class="scene paper" id="B"><div class="cam" id="Bcam"><div class="grid"></div>
+ <div class="abs eye" id="Be" style="left:150px;top:200px">01 · The problem</div>
+ <div class="abs disp" id="B1" style="left:150px;top:260px;font-size:120px;width:900px">An audit is a snapshot.</div>
+ <div class="abs card" id="Bdoc" style="left:1140px;top:170px;width:560px;height:660px;padding:44px">
+  <div class="mono" style="font-size:16px;letter-spacing:.14em;color:var(--faint)">SECURITY AUDIT · PDF</div>
+  <div class="disp" style="font-size:44px;margin-top:14px">tavernpoints v1.0</div>
+  <div style="margin-top:34px;display:grid;gap:16px" id="Bbars"></div>
+  <div class="abs" id="Bstamp" style="left:250px;top:400px;border:6px solid var(--ok);color:var(--ok);border-radius:16px;padding:10px 26px;font-family:SG;font-weight:700;font-size:64px;letter-spacing:.06em;transform:rotate(-12deg)">PASSED</div>
+  <div class="abs mono" id="Bsig" style="left:44px;bottom:40px;font-size:17px;color:var(--faint)">Signed once · March</div>
+ </div>
+ <div class="abs" id="Btrack" style="left:0;top:900px;width:1920px;height:2px;background:var(--line2)"></div>
+ <div class="abs" id="Bmk" style="left:0;top:868px;width:4000px;height:80px"></div>
+ <div class="abs mono" id="Bold" style="left:1140px;top:120px;font-size:20px;color:var(--accent);letter-spacing:.08em">LAST CHECKED <span id="Bdays">0</span> DAYS AGO</div>
+ <div class="abs" id="B2" style="left:150px;top:560px;font-size:38px;color:var(--muted);width:820px;line-height:1.35">Signed once. Then the code, and the rules around it, <span style="color:var(--ink);font-weight:600">keep changing.</span></div>
+</div></section>
+
+<!-- STING: logo -->
+<section class="scene dark" id="L"><div class="cam" id="Lcam"><div class="grid" id="Lgrid"></div>
+ <div class="abs" id="Lglow" style="left:660px;top:240px;width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(229,67,42,.35),transparent 65%)"></div>
+ <svg class="abs" id="Lmark" style="left:810px;top:290px;width:300px;height:300px" viewBox="0 0 32 32">
+  <rect id="Lsq" width="32" height="32" rx="7.5" fill="#f3f1ea"/>
+  <path id="Lpath" d="M17.2 9.6H10.6V16H21.4V22.4H8.8" fill="none" stroke="#111312" stroke-width="3.6" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/>
+  <rect id="Lblk" x="19.6" y="7.8" width="3.6" height="3.6" fill="#e5432a"/>
+ </svg>
+ <div class="abs disp" id="Lword" style="left:0;width:1920px;text-align:center;top:640px;font-size:150px;letter-spacing:-.05em">Stiles</div>
+ <div class="abs" id="Ltag" style="left:0;width:1920px;text-align:center;top:830px;font-family:SG;font-weight:500;font-size:44px;color:var(--dmuted);letter-spacing:-.02em">Realms make promises. The chain <span style="color:var(--dtext);position:relative">tests<svg class="abs" style="left:0;bottom:-10px;width:100%;height:12px;overflow:visible" viewBox="0 0 100 10" preserveAspectRatio="none"><path id="Lul" d="M1 6 C 30 2, 70 9, 99 4" stroke="#e5432a" fill="none" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" vector-effect="non-scaling-stroke" style="stroke-width:5px"/></svg></span> them.</div>
+ <div class="abs" id="Lsweep" style="left:-600px;top:0;width:300px;height:1080px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.10),transparent);transform:skewX(-18deg)"></div>
+</div></section>
+
+<!-- C: what stiles is (paper) -->
+<section class="scene paper" id="C"><div class="cam" id="Ccam"><div class="grid"></div>
+ <div class="abs eye" id="Ce" style="left:150px;top:150px">Integrity protocol for Gno realms</div>
+ <div class="abs disp" id="C1" style="left:150px;top:215px;font-size:84px;width:1700px">Rules and promises, published on chain.</div>
+ <div class="abs card" id="Cc1" style="left:150px;top:420px;width:500px;height:330px;padding:34px">
+  <div class="eye" style="font-size:17px">Rules · v1 active</div>
+  <div class="disp" style="font-size:40px;margin-top:22px;letter-spacing:-.03em">How points are scored</div>
+  <div class="mono" style="font-size:21px;margin-top:22px;line-height:1.8;color:var(--muted)">checkin = 10 / cd100<br>quest &nbsp;&nbsp;= 50 / unique<br>cap &nbsp;&nbsp;&nbsp;&nbsp;= 1000</div></div>
+ <div class="abs card" id="Cc2" style="left:710px;top:420px;width:500px;height:330px;padding:34px">
+  <div class="eye" style="font-size:17px">Promises · 5</div>
+  <div class="disp" style="font-size:40px;margin-top:22px;letter-spacing:-.03em">What the logic keeps</div>
+  <div style="margin-top:18px;font-size:22px;line-height:1.75;color:var(--muted)"><b class="mono" style="color:var(--ink);font-weight:500">INV-1</b> Credits + budget = 10,000<br><b class="mono" style="color:var(--ink);font-weight:500">INV-3</b> Budget never negative<br><b class="mono" style="color:var(--ink);font-weight:500">INV-4</b> Every claim is recorded</div></div>
+ <div class="abs card" id="Cc3" style="left:1270px;top:420px;width:500px;height:330px;padding:34px;background:var(--ink);color:var(--dtext);border-color:var(--ink)">
+  <div class="eye" style="font-size:17px">Anyone</div>
+  <div class="disp" style="font-size:40px;margin-top:22px;letter-spacing:-.03em">Try to break them</div>
+  <div id="Cbtn" style="margin-top:40px;display:inline-flex;align-items:center;gap:14px;background:var(--accent);color:#fff;border-radius:12px;padding:18px 28px;font-weight:600;font-size:26px">● Run a test →</div>
+  <svg class="abs" id="Ccur" style="left:300px;top:300px;width:40px;height:48px" viewBox="0 0 20 24"><path d="M2 2 L2 20 L7 15 L10 22 L13 21 L10 14 L17 14 Z" fill="#fff" stroke="#111" stroke-width="1.4"/></svg></div>
+ <div class="abs" id="Cbar" style="left:150px;top:850px;width:1620px;height:96px;border-radius:16px;background:var(--ink);color:var(--dtext);display:flex;align-items:center;padding:0 36px;gap:24px">
+  <span class="mono" style="font-size:18px;letter-spacing:.14em;color:var(--dmuted)">ON CHAIN</span><span class="mono" style="font-size:24px">gno.land/r/…/stiles</span><span style="flex:1"></span><span class="mono" id="Cpulse" style="font-size:18px;letter-spacing:.14em;color:var(--dok)">● ANYONE CAN READ IT</span></div>
+ <svg class="abs" style="left:0;top:0;width:1920px;height:1080px;overflow:visible" id="Clines"><g stroke="#e5432a" stroke-width="3" fill="none"><path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="M400 752 V848"/><path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="M960 752 V848"/><path pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" d="M1520 752 V848"/></g></svg>
+</div></section>
+
+<!-- D: how a test runs (dark) -->
+<section class="scene dark" id="D"><div class="cam" id="Dcam"><div class="grid"></div>
+ <div class="abs eye" id="De" style="left:150px;top:130px;color:var(--dtext)">02 · How a test runs</div>
+ <div class="abs disp" id="D1" style="left:150px;top:180px;font-size:80px;width:1600px">One transaction. A throwaway sandbox.</div>
+ <div class="abs dcard" id="Dcode" style="left:150px;top:370px;width:660px;height:420px;overflow:hidden">
+  <div style="height:58px;border-bottom:1px solid var(--dline);display:flex;align-items:center;padding:0 26px;gap:16px"><span class="chip" style="color:var(--dmuted)">Scenario</span><span class="mono" style="font-size:17px;color:var(--dmuted)">normal · 4 steps</span></div>
+  <div class="code" id="Dtxt" style="padding:26px 30px"></div></div>
+ <div class="abs" id="Dtx" style="left:130px;top:360px;width:700px;height:440px;border:2px solid var(--accent);border-radius:22px"></div>
+ <div class="abs chip" id="Dtxl" style="left:150px;top:818px;color:#f07a62;border-color:#6b2a1d;background:#2a130e">1 transaction</div>
+ <div class="abs" id="Dsb" style="left:900px;top:370px;width:870px;height:420px;border:2px dashed #3d433f;border-radius:22px;padding:24px 34px">
+  <div style="display:flex;justify-content:space-between;align-items:center"><span class="mono" style="font-size:17px;letter-spacing:.14em;color:var(--dmuted)">SANDBOX · FRESH COPY OF THE ENGINE</span></div>
+  <div class="step" style="border-top:none;height:56px"><span></span><span class="mono" style="font-size:16px;color:var(--dmuted);text-align:center">INV-1</span><span class="mono" style="font-size:16px;color:var(--dmuted);text-align:center">INV-2</span><span class="mono" style="font-size:16px;color:var(--dmuted);text-align:center">INV-3</span><span class="mono" style="font-size:16px;color:var(--dmuted);text-align:center">INV-4</span><span class="mono" style="font-size:16px;color:var(--dmuted);text-align:center">RULES</span></div>
+  <div id="Dgrid"></div></div>
+ <div class="abs dcard" id="Dprod" style="left:900px;top:830px;width:870px;height:110px;display:flex;align-items:center;padding:0 34px;gap:22px">
+  <svg width="40" height="44" viewBox="0 0 20 22"><rect x="2" y="9" width="16" height="12" rx="3" fill="none" stroke="#8e918b" stroke-width="2"/><path d="M6 9V6a4 4 0 0 1 8 0v3" fill="none" stroke="#8e918b" stroke-width="2"/></svg>
+  <div><div class="mono" style="font-size:16px;letter-spacing:.14em;color:var(--dmuted)">PRODUCTION STATE</div><div style="font-size:28px;font-weight:600;margin-top:2px">Never touched</div></div><span style="flex:1"></span><span class="pill p-ok" id="Dzero" style="font-size:24px;padding:10px 20px"><i></i>0 writes</span></div>
+</div></section>
+
+<!-- E: the attack (dark) -->
+<section class="scene dark" id="E"><div class="cam" id="Ecam"><div class="grid"></div>
+ <div class="abs eye" id="Ee" style="left:150px;top:130px;color:var(--dtext)">03 · Live on Onyx testnet</div>
+ <div class="abs" id="Erealm" style="left:150px;top:185px">
+  <div class="disp" style="font-size:96px">tavernpoints/v1</div>
+  <div class="mono" style="font-size:20px;color:var(--dmuted);margin-top:14px">gno.land/r/g163mvadwwuelhs7ygjxzedlkcyyc8le5mv0h2yv/tavernpoints/v1</div></div>
+ <div class="abs" id="Epill" style="left:1290px;top:205px"><span class="pill p-neu" id="Epn"><i></i>Registered</span><span class="pill p-bad" id="Epb" style="position:absolute;left:0;top:0"><i></i>Violation confirmed</span></div>
+ <div class="abs dcard" id="Ecode" style="left:150px;top:400px;width:620px;height:420px">
+  <div style="height:58px;border-bottom:1px solid var(--dline);display:flex;align-items:center;padding:0 26px;gap:16px"><span class="chip" style="color:#f07a62;border-color:#6b2a1d">Attack</span><span class="mono" style="font-size:17px;color:var(--dmuted)">from g1…stranger · 4 steps</span></div>
+  <div class="code" id="Etxt" style="padding:26px 30px"></div></div>
+ <div class="abs" id="Esb" style="left:850px;top:400px;width:920px;height:420px;border:2px dashed #3d433f;border-radius:22px;padding:24px 34px">
+  <div class="step" style="border-top:none;height:56px;grid-template-columns:190px repeat(5,100px)"><span class="mono" style="font-size:16px;color:var(--dmuted)">ENGINE V1</span><span class="mono" style="font-size:16px;color:var(--dmuted);text-align:center">INV-1</span><span class="mono" style="font-size:16px;color:var(--dmuted);text-align:center">INV-2</span><span class="mono" style="font-size:16px;color:var(--dmuted);text-align:center">INV-3</span><span class="mono" style="font-size:16px;color:var(--dmuted);text-align:center">INV-4</span><span class="mono" style="font-size:16px;color:var(--dmuted);text-align:center">RULES</span></div>
+  <div id="Egrid"></div></div>
+ <div class="abs" id="Eban" style="left:150px;top:846px;width:1620px;height:120px;border-radius:18px;background:#321711;border:1px solid #6b2a1d;display:flex;align-items:center;padding:0 40px;gap:22px">
+  <span style="width:20px;height:20px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 8px rgba(229,67,42,.25)"></span>
+  <span class="disp" style="font-size:52px;color:#f6a08e;letter-spacing:-.03em">INV-4 broken at step 3</span><span style="flex:1"></span>
+  <span class="mono" style="font-size:20px;color:#f37b63;letter-spacing:.14em" id="Eblk">VIOLATION · BLOCK 1,789,505</span></div>
+ <div class="abs dcard" id="Efnd" style="left:1290px;top:470px;width:480px;padding:30px 34px;background:#1d1411;border-color:#6b2a1d;box-shadow:0 40px 100px -20px rgba(0,0,0,.9),0 0 60px rgba(229,67,42,.25)">
+  <div class="mono" style="font-size:16px;letter-spacing:.14em;color:#f37b63">FINDING · FND-1 · HIGH</div>
+  <div class="disp" style="font-size:44px;margin-top:12px">Permanent.</div>
+  <div style="font-size:22px;color:var(--dmuted);margin-top:10px;line-height:1.45">The engine is immutable. The record can't be edited or removed.</div>
+  <div class="mono" style="font-size:16px;color:var(--dmuted);margin-top:16px">evidence 8f4b2a…e1a42 · run-1</div></div>
+</div></section>
+
+<!-- F: vault (paper) -->
+<section class="scene paper" id="F"><div class="cam" id="Fcam"><div class="grid"></div>
+ <div class="abs eye" id="Fe" style="left:150px;top:150px">04 · Integrators ask first</div>
+ <div class="abs disp" id="F1" style="left:150px;top:200px;font-size:96px;width:1700px">Is this realm verified?</div>
+ <div class="abs card" id="Fvault" style="left:150px;top:420px;width:420px;height:360px;padding:34px;display:flex;flex-direction:column">
+  <svg width="86" height="86" viewBox="0 0 40 40"><rect x="3" y="5" width="34" height="30" rx="5" fill="none" stroke="#111312" stroke-width="2.4"/><circle cx="20" cy="20" r="7" fill="none" stroke="#111312" stroke-width="2.4"/><path d="M20 13v3M20 24v3M13 20h3M24 20h3" stroke="#111312" stroke-width="2.4"/><path d="M8 35v3M32 35v3" stroke="#111312" stroke-width="2.4"/></svg>
+  <div class="disp" style="font-size:48px;margin-top:24px">tavernvault</div>
+  <div style="font-size:22px;color:var(--muted);margin-top:8px">Pays out against Tavern Points balances</div></div>
+ <div class="abs" id="Fcoin" style="left:620px;top:560px;width:120px;height:120px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-family:SG;font-weight:700;font-size:28px;box-shadow:0 20px 40px -10px rgba(229,67,42,.6)">100</div>
+ <div class="abs" id="Fq" style="left:820px;top:430px;width:950px;height:220px;border-radius:18px;background:var(--ink);color:var(--dtext);padding:34px 40px">
+  <div class="mono" style="font-size:16px;letter-spacing:.14em;color:var(--dmuted)">ONE NON-CROSSING READ</div>
+  <div class="code" style="margin-top:20px;font-size:30px"><span class="f">stiles</span>.IsVerified(<span class="s">"…/tavernpoints/v1"</span>)</div>
+  <div class="code" id="Fans" style="font-size:30px;margin-top:6px"><span class="c">→</span> <span style="color:#f37b63">false</span> <span class="c">// VIOLATION_CONFIRMED</span></div></div>
+ <div class="abs" id="Fref" style="left:990px;top:690px;border:6px solid var(--accent);color:var(--accent);border-radius:14px;padding:6px 26px;font-family:SG;font-weight:700;font-size:72px;letter-spacing:.06em;transform:rotate(-8deg);background:rgba(243,241,234,.85)">DEPOSIT REFUSED</div>
+ <div class="abs card" id="Frow" style="left:150px;top:850px;width:1620px;height:110px;display:flex;align-items:center;padding:0 34px;gap:26px">
+  <span class="chip" style="color:var(--bad);border-color:#eebcae;background:var(--badt)">Vault</span><span class="mono" style="font-size:20px;color:var(--faint)">block 1,789,507</span>
+  <span style="font-size:26px;font-weight:600">Enroll tavernpoints/v1</span><span class="mono" style="font-size:20px;color:var(--bad)">refused: NOT_VERIFIED: VIOLATION_CONFIRMED</span><span style="flex:1"></span><span class="mono" style="font-size:18px;color:var(--faint)">on the record</span></div>
+</div></section>
+
+<!-- G: successor (paper) -->
+<section class="scene paper" id="G"><div class="cam" id="Gcam"><div class="grid"></div>
+ <div class="abs eye" id="Ge" style="left:150px;top:130px">05 · The fix ships as a successor</div>
+ <div class="abs disp" id="G1" style="left:150px;top:180px;font-size:88px;width:1700px">Fixed, tested, and handed over.</div>
+ <div class="abs card" id="Gv1" style="left:150px;top:360px;width:640px;height:450px;padding:38px">
+  <div class="mono" style="font-size:18px;color:var(--faint)">…/tavernpoints/v1</div><div class="disp" style="font-size:64px;margin-top:8px">v1</div>
+  <div style="position:relative;height:74px;margin-top:22px"><span class="pill p-bad" id="Gp1b" style="position:absolute"><i></i>Violation confirmed</span><span class="pill p-sup" id="Gp1s" style="position:absolute"><i></i>Superseded</span></div>
+  <div style="margin-top:30px;display:flex;gap:12px;flex-wrap:wrap"><span class="chip" id="Gatk" style="color:var(--bad);border-color:#eebcae;background:var(--badt)">fnd-1 · double-claim attack</span><span class="chip" id="Ghist" style="color:var(--bad);border-color:#eebcae">Violation history kept</span></div>
+  <div class="mono" style="font-size:18px;color:var(--faint);margin-top:24px">IsVerified = false</div></div>
+ <svg class="abs" style="left:790px;top:520px;width:340px;height:120px;overflow:visible"><path id="Garr" d="M10 60 H300" stroke="#e5432a" stroke-width="5" fill="none" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/><path id="Ghead" d="M282 42 L306 60 L282 78" stroke="#e5432a" stroke-width="5" fill="none"/></svg>
+ <div class="abs mono" id="Gsl" style="left:850px;top:480px;font-size:18px;letter-spacing:.14em;color:var(--accent)">SUCCESSOR</div>
+ <div class="abs mono" id="Gsb" style="left:820px;top:660px;font-size:16px;color:var(--faint);width:290px;text-align:center">confirmed by v1's admin<br>block 1,789,513</div>
+ <div class="abs card" id="Gv2" style="left:1130px;top:360px;width:640px;height:450px;padding:38px">
+  <div class="mono" style="font-size:18px;color:var(--faint)">…/tavernpoints/v2</div><div class="disp" style="font-size:64px;margin-top:8px">v2</div>
+  <div style="position:relative;height:74px;margin-top:22px"><span class="pill p-neu" id="Gp2n" style="position:absolute"><i></i>Registered</span><span class="pill p-ok" id="Gp2v" style="position:absolute"><i></i>Verified</span></div>
+  <div style="margin-top:26px;display:flex;align-items:center;gap:22px"><span class="disp" style="font-size:60px" id="Gcnt">0/6</span><span class="mono" style="font-size:18px;color:var(--faint)">SUITE PASSING</span></div>
+  <div style="margin-top:14px;display:flex;gap:10px" id="Gticks"></div></div>
+ <div class="abs" id="Gfly" style="left:0;top:0"><span class="chip" style="color:var(--bad);border-color:#eebcae;background:var(--badt);font-size:16px">fnd-1 → regression test</span></div>
+ <div class="abs" id="Gtag" style="left:150px;top:870px;font-size:34px;color:var(--muted)">Never silently forgotten. <span style="color:var(--ink);font-weight:600">v1's findings stay on the record.</span></div>
+</div></section>
+
+<!-- H: rules change (dark) -->
+<section class="scene dark" id="H"><div class="cam" id="Hcam"><div class="grid"></div>
+ <div class="abs eye" id="He" style="left:150px;top:130px;color:var(--dtext)">06 · Rules change too</div>
+ <div class="abs disp" id="H1" style="left:150px;top:180px;font-size:88px;width:1700px">Status follows the rules. Automatically.</div>
+ <div class="abs dcard" id="Hrules" style="left:150px;top:370px;width:1000px;height:440px;padding:34px 40px">
+  <div class="mono" style="font-size:16px;letter-spacing:.14em;color:var(--dmuted)">RULE VERSIONS · TAVERNPOINTS/V2</div>
+  <div style="display:grid;grid-template-columns:90px 1fr 220px;align-items:center;height:96px;border-bottom:1px solid var(--dline);margin-top:18px" id="Hr1"><span class="disp" style="font-size:40px">v1</span><span class="mono" style="font-size:22px;color:var(--dmuted)">quest = 50 / unique</span><span style="position:relative;height:40px"><span class="chip" id="Hr1a" style="position:absolute;color:var(--dok);border-color:#24503a">Active</span><span class="chip" id="Hr1s" style="position:absolute;color:var(--dmuted)">Superseded</span></span></div>
+  <div style="display:grid;grid-template-columns:90px 1fr 220px;align-items:center;height:96px;border-bottom:1px solid var(--dline)" id="Hr2"><span class="disp" style="font-size:40px">v2</span><span class="mono" style="font-size:22px">quest = <span style="color:#f07a62">40</span> / unique</span><span style="position:relative;height:40px"><span class="chip" id="Hr2p" style="position:absolute;color:var(--dwarn);border-color:#5c4718">Pending</span><span class="chip" id="Hr2a" style="position:absolute;color:var(--dok);border-color:#24503a">Active</span></span></div>
+  <div style="margin-top:34px" id="Hwait"><div style="display:flex;justify-content:space-between"><span class="mono" style="font-size:18px;letter-spacing:.12em;color:var(--dmuted)">WAITS IN PUBLIC · 25 BLOCKS</span><span class="mono" style="font-size:20px" id="Hblk">block 1,789,520</span></div>
+   <div style="height:12px;border-radius:6px;background:#232724;margin-top:16px;overflow:hidden"><div id="Hbar" style="height:100%;width:0;background:var(--dwarn);border-radius:6px"></div></div></div></div>
+ <div class="abs dcard" id="Hst" style="left:1210px;top:370px;width:560px;height:440px;padding:34px 40px">
+  <div class="mono" style="font-size:16px;letter-spacing:.14em;color:var(--dmuted)">STATUS · TAVERNPOINTS/V2</div>
+  <div style="position:relative;height:80px;margin-top:30px"><span class="pill p-ok" id="Hpv" style="position:absolute"><i></i>Verified</span><span class="pill p-warn" id="Hpo" style="position:absolute"><i></i>Outdated</span><span class="pill p-ok" id="Hpv2" style="position:absolute"><i></i>Verified</span></div>
+  <div style="margin-top:34px;font-size:26px;line-height:1.5;color:var(--dmuted)" id="Hnote1">Tested under rules v1.</div>
+  <div class="abs" id="Hnotx" style="left:40px;top:250px"><span class="chip" style="color:var(--dwarn);border-color:#5c4718;font-size:18px">0 transactions</span><div style="font-size:24px;color:var(--dmuted);margin-top:16px">Rules moved on. The pass no longer counts.</div></div>
+  <div class="abs" id="Hret" style="left:40px;top:250px"><span class="chip" style="color:var(--dok);border-color:#24503a;font-size:18px">Suite 6/6 under rules v2</span><div style="font-size:24px;color:var(--dmuted);margin-top:16px">Tested again. Verified again.</div></div></div>
+</div></section>
+
+<!-- I: records (paper) -->
+<section class="scene paper" id="I"><div class="cam" id="Icam"><div class="grid"></div>
+ <div class="abs eye" id="Ie" style="left:150px;top:130px">07 · The integrity log</div>
+ <div class="abs disp" id="I1" style="left:150px;top:180px;font-size:88px;width:1700px">Append-only. Hash-linked.</div>
+ <div class="abs" id="Itrack" style="left:0;top:420px;height:260px;width:6000px"></div>
+ <div class="abs" id="Ibeam" style="left:0;top:380px;width:6px;height:340px;background:var(--ok);box-shadow:0 0 40px 10px rgba(15,107,74,.45)"></div>
+ <div class="abs card" id="Iok" style="left:150px;top:790px;width:1620px;height:120px;display:flex;align-items:center;gap:24px;padding:0 36px;background:var(--okt);border-color:#b9d3c3">
+  <span class="tick">✓</span><span style="font-size:30px;font-weight:600;color:var(--ok)">Recomputed in your browser:</span><span class="mono" style="font-size:24px;color:var(--ok)"><span id="Icnt">0</span> of 20 records hash correctly</span><span style="flex:1"></span><span class="mono" style="font-size:20px;color:var(--ok);letter-spacing:.12em" id="Ius">NO TRUST REQUIRED</span></div>
+</div></section>
+
+<!-- J: integrate (dark) -->
+<section class="scene dark" id="J"><div class="cam" id="Jcam"><div class="grid"></div>
+ <div class="abs eye" id="Je" style="left:150px;top:130px;color:var(--dtext)">08 · Integrate in one line</div>
+ <div class="abs disp" id="J1" style="left:150px;top:180px;font-size:88px;width:1700px">Check before you trust.</div>
+ <div class="abs dcard" id="Jcode" style="left:150px;top:360px;width:1000px;height:470px">
+  <div style="height:58px;border-bottom:1px solid var(--dline);display:flex;align-items:center;padding:0 26px;gap:16px"><span class="chip" style="color:var(--dmuted)">Gno</span><span class="mono" style="font-size:17px;color:var(--dmuted)">your_realm.gno</span></div>
+  <div class="code" id="Jtxt" style="padding:30px 34px;font-size:27px"></div>
+  <div class="abs" id="Jhl" style="left:12px;top:0;width:976px;height:50px;border-radius:10px;background:rgba(229,67,42,.14);border:1px solid rgba(229,67,42,.5)"></div></div>
+ <div class="abs dcard" id="Jscope" style="left:1210px;top:360px;width:560px;height:470px;padding:34px 38px">
+  <div class="mono" style="font-size:16px;letter-spacing:.14em;color:var(--dmuted)">THE SCOPE THAT COMES WITH IT</div>
+  <div style="font-size:26px;line-height:1.5;margin-top:22px">Suite v1 <span style="color:var(--dmuted)">(6 scenarios: double-claim, replay, normal, boundary, unauthorised, malformed)</span> passed under <span style="color:#f07a62">rules v2</span> against the declared engine.</div>
+  <div style="margin-top:26px"><span class="pill p-ok" style="font-size:24px;padding:10px 20px"><i></i>IsVerified = true</span></div></div>
+</div></section>
+
+<!-- K: outro (dark) -->
+<section class="scene dark" id="K"><div class="cam" id="Kcam">
+ <div class="abs" id="Kwall" style="left:-300px;top:-420px;width:2900px;height:2000px;transform-origin:50% 50%"></div>
+ <div class="abs" style="inset:0;background:radial-gradient(ellipse 60% 55% at 50% 50%,rgba(11,12,12,.93),rgba(11,12,12,.86) 55%,rgba(11,12,12,.55) 100%)"></div>
+ <svg class="abs" id="Kmark" style="left:885px;top:250px;width:150px;height:150px" viewBox="0 0 32 32"><rect width="32" height="32" rx="7.5" fill="#f3f1ea"/><path id="Kpath" d="M17.2 9.6H10.6V16H21.4V22.4H8.8" fill="none" stroke="#111312" stroke-width="3.6" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/><rect id="Kblk" x="19.6" y="7.8" width="3.6" height="3.6" fill="#e5432a"/></svg>
+ <div class="abs disp" id="Kword" style="left:0;width:1920px;text-align:center;top:430px;font-size:132px">Stiles</div>
+ <div class="abs" id="Ktag" style="left:0;width:1920px;text-align:center;top:590px;font-family:SG;font-weight:500;font-size:42px;color:var(--dmuted);letter-spacing:-.02em">Realms make promises. <span style="color:var(--dtext)">The chain tests them.</span></div>
+ <div class="abs" id="Kurl" style="left:0;width:1920px;top:710px;display:flex;justify-content:center;gap:18px">
+  <span style="background:var(--accent);color:#fff;border-radius:12px;padding:16px 28px;font-weight:600;font-size:28px">stiles-delta.vercel.app →</span>
+  <span style="border:1px solid #3b403c;border-radius:12px;padding:16px 28px;font-weight:500;font-size:28px" class="mono">github.com/linoxbt/Stiles</span></div>
+ <div class="abs mono" id="Kfoot" style="left:0;width:1920px;text-align:center;top:850px;font-size:19px;letter-spacing:.16em;color:var(--dmuted)">BUILT ON GNO · LIVE ON THE ONYX TESTNET</div>
+</div></section>
+
+<div id="wipe"></div><div id="rflash"></div><div id="flash"></div><div id="vig"></div><div id="grain"></div>
+<div id="hud"><div class="tl" id="hudtl"><svg width="26" height="26" viewBox="0 0 32 32"><rect width="32" height="32" rx="7.5" fill="currentColor"/><path d="M17.2 9.6H10.6V16H21.4V22.4H8.8" fill="none" stroke="var(--hbg)" stroke-width="3.6"/><rect x="19.6" y="7.8" width="3.6" height="3.6" fill="#e5432a"/></svg><span>Stiles</span></div>
+ <div class="tr" id="hudtr"></div><div class="bl"><span class="live"></span><span id="hudblk">onyx-1</span></div><div class="br" id="hudbr"></div></div>
+<div id="fade" style="position:absolute;inset:0;background:#000;z-index:70;opacity:1"></div>
+</div>
+<script src="plan.js"></script>
+<script src="motion.js"></script>
+</body></html>

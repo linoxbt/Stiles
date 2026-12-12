@@ -17,11 +17,11 @@ gnokey query params/vm:p:code_submission_policy -remote https://rpc.onyx.testnet
 gnokey query vm/qinertpaths -data gno.land/r/g1hwq96k2m4ault3ncptcfwxj4rphkqfxtl3ap32 -remote https://rpc.onyx.testnets.gno.land:443
 ```
 
-The parked packages are from commit `58879a4`; the final review's fixes (commit `d4c6110`)
-changed `r/stiles` and both Tavern Points engines and realms. Under the inert policy the
-original submitter may replace a parked package, so before asking an approver to enable them,
-resubmit (no storage deposit is charged until a package is enabled):
-`NS=g1hwq96k2m4ault3ncptcfwxj4rphkqfxtl3ap32 KEY=stiles-admin2 GO=1 ./scripts/deploy.sh`.
+The packages were first parked from commit `58879a4`. The final review's fixes (commit `d4c6110`)
+changed `r/stiles` and both Tavern Points engines and realms; under the inert policy the original
+submitter may replace a parked package, and those five were resubmitted on Dec 12 (table below,
+"resubmitted" rows). The parked set now matches the code on `main`. To resubmit again after a later
+change: `NS=g1hwq96k2m4ault3ncptcfwxj4rphkqfxtl3ap32 KEY=stiles-admin2 GO=1 ./scripts/deploy.sh`.
 
 Once they are enabled: run `NS=g1hwq96k2m4ault3ncptcfwxj4rphkqfxtl3ap32 KEY=stiles-admin2 GO=1 ./scripts/seed.sh`,
 replay the demo (`docs/DEMO.md`), set `NEXT_PUBLIC_STILES` on Vercel to
@@ -40,6 +40,11 @@ both deployments; on the older one it hides "save the audit", which those contra
 | `p/.../tavernpoints/v2/harness` | 1801564 | `FoFpfoxZF4McWghlabUSth2kIZxLYU8AqlVeTNRWOJI=` |
 | `r/.../tavernpoints/v2` | 1801565 | `i6iVi0rzco8I8NsC5T6h2/71IUXtQeeCuqMuBjqDXPI=` |
 | `r/.../tavernvault` | 1801566 | `nPNaJrcaPpZfow0FxCM1LKro5kGTWAIlJgJHiDaMx5c=` |
+| `r/.../stiles` (resubmitted) | 1802941 | `REFS7mBWXjpzg3ye+UaUHmxTtnxAbrX3NzpJVTmm4yI=` |
+| `p/.../tavernpoints/v1` (resubmitted) | 1802942 | `9D6w2SBIuS8T7PfRMXZJfRfDwy+ebAZC9ocNjmr4pR8=` |
+| `r/.../tavernpoints/v1` (resubmitted) | 1802943 | `zVPqFYHjt/1CE9d/YU4x9Ac7NdcePemakUrw1OKn5mw=` |
+| `p/.../tavernpoints/v2` (resubmitted) | 1802944 | `83fckPM50Ta7X7IhghjXzXZkfyJ1C97+Lg/BriXmCCE=` |
+| `r/.../tavernpoints/v2` (resubmitted) | 1802945 | `Z2q1KhLv85qmsV5RF0/OrtXWxBARlkyAf7KsIhseNaU=` |
 
 ## Onyx (deployed Dec 11, live)
 
