@@ -1,5 +1,32 @@
 # Deployments
 
+## Gno mainnet (deployed Dec 16, waiting for GPAS review)
+
+Chain `gnoland-1`, RPC https://rpc.gno.land:443. Deployed from the same key as the live Onyx deployment,
+namespace `g163mvadwwuelhs7ygjxzedlkcyyc8le5mv0h2yv`, from commit `0c85902` (all audit fixes; `scripts/test.sh` passed
+before the deploy). Mainnet's code submission policy is also `inert`: the ten packages are parked until a
+GPAS approver enables them, and gnoweb shows "not found" until then. Fees: 4 GNOT; 46 GNOT left for the storage
+deposit on enabling and for seeding.
+
+Mainnet deployment link: https://gno.land/r/g163mvadwwuelhs7ygjxzedlkcyyc8le5mv0h2yv/stiles
+Mainnet realm path: `gno.land/r/g163mvadwwuelhs7ygjxzedlkcyyc8le5mv0h2yv/stiles`
+
+Once enabled: `NS=g163mvadwwuelhs7ygjxzedlkcyyc8le5mv0h2yv KEY=stiles-admin REMOTE=https://rpc.gno.land:443 CHAINID=gnoland-1 GO=1 ./scripts/seed.sh`,
+then replay the demo (`docs/DEMO.md`) with the same REMOTE and CHAINID.
+
+| Package | Height | Tx hash |
+|---|---|---|
+| `p/.../stiles/rules` | 2324297 | `Y32cm/bRrMpC71wBTXS2xgHfmDfULmHcGpOeCbtDEPQ=` |
+| `p/.../stiles/spec` | 2324298 | `drHYP1T2RNvlRb868FSANOf866X3E5eyW3ZgB9+ZCwE=` |
+| `r/.../stiles` | 2324299 | `2indrwEcNWZ0Ie1uvVdwvs2MKvKPluufmqhEJSwHQWQ=` |
+| `p/.../tavernpoints/v1` | 2324300 | `bpbv0fpX+E27Nid2F6qWkfwkW7Y75V9bYZJKTM/30pY=` |
+| `p/.../tavernpoints/v1/harness` | 2324301 | `/ZzFwKEH+lABvbgUbHLckDO+3pCjYNtEwoEbnGSuaYc=` |
+| `r/.../tavernpoints/v1` | 2324302 | `5uPCRVP4BvsUjaN2sCZm+2rV5YyWSc3pZ7aZM/oeujA=` |
+| `p/.../tavernpoints/v2` | 2324303 | `B1/SnVaKHeQPrCg18AkCtCaBABW8Ova1jUBIvWoQgRg=` |
+| `p/.../tavernpoints/v2/harness` | 2324304 | `lJgDLPP6bfNOqmjig4FKv0/LZXBSQEiRBgjPVYQ9RGw=` |
+| `r/.../tavernpoints/v2` | 2324305 | `2P8vJEP+XzWtD8OAbJo+tuB1xrnt/+6Dn5zNe9bBU0w=` |
+| `r/.../tavernvault` | 2324306 | `zusKAZt0iQM4w+3Q+EHgCmgqgMRhxaR+wDJ1+T3naRQ=` |
+
 ## Status (Dec 12)
 
 The live site reads the **Dec 11 deployment** below. Its contracts are the `gno/` tree as of
