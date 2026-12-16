@@ -36,7 +36,7 @@ Paths below use the placeholder namespace; replace `stilesdev` with the deployed
 
 ## The transactions (gnokey fallback)
 
-Common flags: `-gas-wanted 100000000 -gas-fee 100000ugnot -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443`. `Run` needs `-gas-wanted 150000000 -gas-fee 150000ugnot`; `ConfirmSuccessor` needs `-gas-wanted 1000000000 -gas-fee 1000000ugnot` and `RunSuite` `-gas-wanted 2000000000 -gas-fee 2000000ugnot`. Use two keys, as the table says: the judge is not the admin, so the video shows that anyone can test a realm.
+Common flags: `-gas-wanted 100000000 -gas-fee 100000ugnot -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443`. `Run` needs `-gas-wanted 150000000 -gas-fee 150000ugnot`; `ConfirmSuccessor` needs `-gas-wanted 1000000000 -gas-fee 1000000ugnot` and `RunSuite` `-gas-wanted 2000000000 -gas-fee 2000000ugnot`. (`RunSuite`'s 2B is the worst case; the fee is charged on gas wanted, and 6 scenarios use about 70M, so `-gas-wanted 200000000 -gas-fee 200000ugnot` is enough for the demo suite. Each suite run also locks about 2 GNOT of storage deposit.) Use two keys, as the table says: the judge is not the admin, so the video shows that anyone can test a realm.
 
 | Tx | Signer | Call |
 |---|---|---|

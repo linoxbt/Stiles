@@ -27,6 +27,36 @@ then replay the demo (`docs/DEMO.md`) with the same REMOTE and CHAINID.
 | `r/.../tavernpoints/v2` | 2324305 | `2P8vJEP+XzWtD8OAbJo+tuB1xrnt/+6Dn5zNe9bBU0w=` |
 | `r/.../tavernvault` | 2324306 | `zusKAZt0iQM4w+3Q+EHgCmgqgMRhxaR+wDJ1+T3naRQ=` |
 
+## Second Onyx namespace: enabled and demo replayed (Dec 16)
+
+The gno core team enabled all 10 parked packages under `g1hwq96k2m4ault3ncptcfwxj4rphkqfxtl3ap32`.
+On Dec 16 they were seeded (`seed.sh` with `stiles-admin2`) and the full `docs/DEMO.md` sequence was
+replayed with two keys: `stiles-admin2` as admin, `stiles-judge` (`g1vrjhp3dfygkpr5e74eq0ln7q2m2mg4r5hzvzah`)
+as the outside tester. End state: v1 `SUPERSEDED` (3 High findings), v2 `VERIFIED` under rules v2.
+The live site still reads the Dec 11 deployment, on purpose: the video and the submission quote its blocks.
+Gnoweb: https://onyx.testnets.gno.land/r/g1hwq96k2m4ault3ncptcfwxj4rphkqfxtl3ap32/stiles
+
+| Step | Signer | Height | Tx hash |
+|---|---|---|---|
+| Register v1 | admin2 | 1899554 | `HLfgf95pq+3oiRSdCnziV4KLDhPA3jO2tUwZxs9PY6Y=` |
+| Add S1–S6 to the suite | admin2 | 1899555–1899560 | last: `WIlW6KJJxx4fKOnFARGAb4MKak+Tb0A6gK8hDu206F8=` |
+| 1 `Quest(q1)` on v1 | judge | 1899568 | `gWQYQ8in558NHAXVNkY+bEb6+wGffn/oVpF3qfEzBaQ=` |
+| 2 `Run` double-claim on v1 | judge | 1899569 | `YkgXit5AOQ+6nWx02HJmNBNaGnp4OsHn2FII5VijAEc=` |
+| 3 `RunSuite(v1)`: VIOLATION_CONFIRMED | judge | 1899570 | `LdEV/niJ8XyfR6C/78JJfvTBz4vzUkse8Xo7YuHAcQA=` |
+| 4 vault `Enroll(v1)`: refused, `NOT_VERIFIED: VIOLATION_CONFIRMED` | judge | 1899571 | `dGLH2fA+BAVxfPIa2jdGmXFPix2a0IjQF0b7r3W8q3g=` |
+| 5 Register v2 | admin2 | 1899572 | `BsKr/XdJPJM45k90ICp7V2IV1CuUx3ItRkk35lrWfFM=` |
+| 5a `ConfirmSuccessor(v1, v2)` | admin2 | 1899573 | `MlgoTVlq6qZGy7RluoSOg/qz3+VOMdXkA4H6nO84kyc=` |
+| 5b `ProposeRules(v2)`: quest 50 → 40 | admin2 | 1899574 | `jBGV3jD7tdAZFWdOEeC5HciscuKw1bNWVnnWVPGRoFA=` |
+| 6 `RunSuite(v2)`: VERIFIED | judge | 1899589 | `LTZBZ/qtt3b3GrB7441TtlWT/Ejnn+Am31f06fxoM1I=` |
+| (rules v2 activate; v2 flips to OUTDATED with no tx) | | 1899601 | |
+| 6b `RunSuite(v2)` again: VERIFIED | judge | 1899603 | `dAHB4ZzIjNU5BP5/d10P95TCtDfpCfoXOQTvVsnEe2M=` |
+| 7 vault `Enroll(v2)`: accepted | judge | 1899604 | `s+3aDJn2e4z+b4L8rlrzgaTfmJ7rBOwT8Q/HPBxPiBA=` |
+| 8 `RecordLiveAudit(v1)` | judge | 1899605 | `djMIkI/BGfL1wkOXKGChGlpZZgSfAZoPGpgIWeSXrWA=` |
+
+Cost note: the fee is charged on `-gas-wanted`, not on gas used, and failed transactions still pay
+it. `RunSuite` with 6 scenarios used about 70M gas; each run also locks about 2 GNOT of storage
+deposit for its records. Budget about 2.5 GNOT per suite run, not the 2B-gas worst case.
+
 ## Status (Dec 12)
 
 The live site reads the **Dec 11 deployment** below. Its contracts are the `gno/` tree as of
